@@ -85,7 +85,8 @@ auth.login(email, password, mode?)     // Observable<UserInfo> — mode: 'bearer
 auth.logout()                      // Observable<void>
 auth.register(payload)             // Observable<void>
 auth.verify(email, token, delivery?)  // Observable<string> — delivery: 'fragment' (default) | 'cookie'
-auth.invite(email, role)           // Observable<void>
+auth.invite(email, role, locale?, appRoles?)  // Observable<void>
+auth.updateMemberAppRoles(email, appRoles)    // Observable<void> — RESTHeart 9.19.0
 auth.getInvitation(email, token)   // Observable<Invitation>
 auth.activate(payload, mode?)        // Observable<void> — mode: 'bearer' (default) | 'cookie'
 auth.acceptInvite(token)           // Observable<void>

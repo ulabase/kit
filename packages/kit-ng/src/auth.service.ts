@@ -85,8 +85,8 @@ export class RhAuthService {
     );
   }
 
-  invite(email: string, role: 'owner' | 'member', locale?: string): Observable<void> {
-    return from(kit.invite(this.config, email, role, locale));
+  invite(email: string, role: 'owner' | 'member', locale?: string, appRoles?: string[]): Observable<void> {
+    return from(kit.invite(this.config, email, role, locale, appRoles));
   }
 
   getInvitation(email: string, token: string) {
@@ -157,6 +157,10 @@ export class RhAuthService {
 
   updateMemberRole(email: string, role: 'owner' | 'member'): Observable<void> {
     return from(kit.updateMemberRole(this.config, email, role));
+  }
+
+  updateMemberAppRoles(email: string, appRoles: string[]): Observable<void> {
+    return from(kit.updateMemberAppRoles(this.config, email, appRoles));
   }
 
   // ── Team lifecycle ───────────────────────────────────────────────────────

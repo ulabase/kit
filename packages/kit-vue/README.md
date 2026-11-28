@@ -72,10 +72,11 @@ All methods return Promises and update the shared state — the same surface as 
 auth.checkSession()  auth.login(email, password, mode?)  auth.logout()  auth.register(payload)
 auth.verify(email, token, delivery?)  auth.forgotPassword(email)  auth.resetPassword(payload, mode?)
 auth.updateProfile(updates)  auth.changePassword(current, next)
-auth.invite(email, role)  auth.getInvitation(email, token)  auth.activate(payload, mode?)
+auth.invite(email, role, locale?, appRoles?)  auth.getInvitation(email, token)  auth.activate(payload, mode?)
 auth.acceptInvite(token)  auth.resendInvite(email)  auth.listInvitations()
 auth.loadTeams()  auth.switchTeam(teamId, mode?)
 auth.listTeamMembers()  auth.removeMember(email)  auth.updateMemberRole(email, role)
+auth.updateMemberAppRoles(email, appRoles)
 auth.createTeam(teamName)  auth.updateTeam(updates)  auth.deleteTeam()  auth.clearSession()
 auth.api(path, init?)
 ```

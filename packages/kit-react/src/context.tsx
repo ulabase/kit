@@ -87,7 +87,7 @@ export interface RhAuth {
   /** Force a new token, carrying the user document as it is now. */
   renewToken(mode?: LoginMode): Promise<string | null>;
   changePassword(currentPassword: string, newPassword: string): Promise<void>;
-  invite(email: string, role: 'owner' | 'member', locale?: string): Promise<void>;
+  invite(email: string, role: 'owner' | 'member', locale?: string, appRoles?: string[]): Promise<void>;
   getInvitation(email: string, token: string): Promise<Invitation>;
   activate(
     payload: { email: string; token: string; password: string },
@@ -101,6 +101,7 @@ export interface RhAuth {
   listTeamMembers(): Promise<TeamMember[]>;
   removeMember(email: string): Promise<void>;
   updateMemberRole(email: string, role: 'owner' | 'member'): Promise<void>;
+  updateMemberAppRoles(email: string, appRoles: string[]): Promise<void>;
   createTeam(teamName: string): Promise<TeamMembership>;
   updateTeam(updates: { name?: string; description?: string }): Promise<void>;
   deleteTeam(): Promise<void>;
@@ -271,8 +272,8 @@ export function RhAuthProvider({ config, children }: RhAuthProviderProps): React
     []
   );
   const invite = useCallback(
-    (email: string, role: 'owner' | 'member', locale?: string) =>
-      kit.invite(configRef.current, email, role, locale),
+    (email: string, role: 'owner' | 'member', locale?: string, appRoles?: string[]) =>
+      kit.invite(configRef.current, email, role, locale, appRoles),
     []
   );
   const getInvitation = useCallback(
@@ -303,6 +304,11 @@ export function RhAuthProvider({ config, children }: RhAuthProviderProps): React
   const updateMemberRole = useCallback(
     (email: string, role: 'owner' | 'member') =>
       kit.updateMemberRole(configRef.current, email, role),
+    []
+  );
+  const updateMemberAppRoles = useCallback(
+    (email: string, appRoles: string[]) =>
+      kit.updateMemberAppRoles(configRef.current, email, appRoles),
     []
   );
   const createTeam = useCallback((teamName: string) => kit.createTeam(configRef.current, teamName), []);
@@ -356,6 +362,7 @@ export function RhAuthProvider({ config, children }: RhAuthProviderProps): React
       listTeamMembers,
       removeMember,
       updateMemberRole,
+      updateMemberAppRoles,
       createTeam,
       updateTeam,
       deleteTeam,
@@ -389,6 +396,7 @@ export function RhAuthProvider({ config, children }: RhAuthProviderProps): React
       listTeamMembers,
       removeMember,
       updateMemberRole,
+      updateMemberAppRoles,
       createTeam,
       updateTeam,
       deleteTeam,

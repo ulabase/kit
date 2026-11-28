@@ -3,7 +3,7 @@ export type { Plan, PlanPrice, Subscription, Licenses, GrantLicenseResult, Catal
 export { isValidApiBaseUrl, setToken, getToken, clearToken, getTokenExpiry, getTokenClaims, apiFetch } from './client.js';
 export { register, verify, buildVerifyUrl, login, logout, checkSession, getUserInfo, renewToken, scheduleRefresh, cancelRefresh, applyBearerDelivery } from './auth.js';
 export { invite, getInvitation, activate, acceptInvite, resendInvite, listInvitations } from './invite.js';
-export { getTeams, switchTeam, listTeamMembers, removeMember, updateMemberRole, createTeam, updateTeam, deleteTeam } from './team.js';
+export { getTeams, switchTeam, listTeamMembers, removeMember, updateMemberRole, updateMemberAppRoles, createTeam, updateTeam, deleteTeam } from './team.js';
 export { forgotPassword, resetPassword } from './password.js';
 export { updateProfile, updateUser, changePassword } from './profile.js';
 export { acceptConsents } from './consents.js';

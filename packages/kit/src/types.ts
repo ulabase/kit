@@ -158,6 +158,11 @@ export interface TeamMembership {
   description?: string;
   role: 'owner' | 'member';
   active?: boolean;
+  /**
+   * The application roles of the caller in the team, names the app defines next to `role`,
+   * such as `'manager'`. Empty when there are none. Needs RESTHeart 9.19.0: absent before.
+   */
+  appRoles?: string[];
 }
 
 /** A member of a team, as returned by `listTeamMembers`. */
@@ -165,6 +170,11 @@ export interface TeamMember {
   email: string;
   name?: string;
   role: 'owner' | 'member';
+  /**
+   * The application roles of the member in the team, names the app defines next to `role`,
+   * such as `'manager'`. Empty when there are none. Needs RESTHeart 9.19.0: absent before.
+   */
+  appRoles?: string[];
   joinedAt: string;
 }
 
@@ -172,6 +182,8 @@ export interface Invitation {
   email: string;
   teamName: string;
   role: 'owner' | 'member';
+  /** The application roles the invitation gives on acceptance. Needs RESTHeart 9.19.0. */
+  appRoles?: string[];
   isNewUser: boolean;
   expiresAt: string;
 }
@@ -180,6 +192,8 @@ export interface Invitation {
 export interface PendingInvitation {
   email: string;
   role: 'owner' | 'member';
+  /** The application roles the invitation gives on acceptance. Needs RESTHeart 9.19.0. */
+  appRoles?: string[];
   isNewUser: boolean;
   createdAt?: string;
   expiresAt?: string;

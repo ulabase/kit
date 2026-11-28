@@ -9,16 +9,25 @@ import { applyBearerDelivery } from './auth.js';
  *               such as `'it'`. For an email with no account it is also stored on the user
  *               the invitation creates. For an existing user it counts only when they have
  *               no locale of their own. Needs RESTHeart 9.17.1.
+ * @param appRoles Optional. The application roles the member gets on acceptance, such as
+ *               `['manager']`; see `updateMemberAppRoles` for the valid names. Needs
+ *               RESTHeart 9.19.0.
  */
 export async function invite(
   config: AuthConfig,
   email: string,
   role: 'owner' | 'member',
-  locale?: string
+  locale?: string,
+  appRoles?: string[]
 ): Promise<void> {
   await apiFetch(config, '/auth/invite', {
     method: 'POST',
-    body: JSON.stringify(locale ? { email, role, locale } : { email, role }),
+    body: JSON.stringify({
+      email,
+      role,
+      ...(locale ? { locale } : {}),
+      ...(appRoles ? { appRoles } : {}),
+    }),
   });
 }
 

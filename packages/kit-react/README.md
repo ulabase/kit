@@ -82,7 +82,7 @@ auth.forgotPassword(email)
 auth.resetPassword(payload, mode?)
 auth.updateProfile(updates)           // re-checks session
 auth.changePassword(current, next)
-auth.invite(email, role)
+auth.invite(email, role, locale?, appRoles?)
 auth.getInvitation(email, token)
 auth.activate(payload, mode?)
 auth.acceptInvite(token)              // loads teams
@@ -93,6 +93,7 @@ auth.switchTeam(teamId, mode?)        // re-checks session
 auth.listTeamMembers()
 auth.removeMember(email)
 auth.updateMemberRole(email, role)
+auth.updateMemberAppRoles(email, appRoles)  // RESTHeart 9.19.0
 auth.createTeam(teamName)
 auth.updateTeam(updates)
 auth.deleteTeam()

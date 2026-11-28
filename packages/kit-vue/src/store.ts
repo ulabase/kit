@@ -71,7 +71,7 @@ export interface RhAuthStore {
   /** Force a new token, carrying the user document as it is now. */
   renewToken(mode?: LoginMode): Promise<string | null>;
   changePassword(currentPassword: string, newPassword: string): Promise<void>;
-  invite(email: string, role: 'owner' | 'member', locale?: string): Promise<void>;
+  invite(email: string, role: 'owner' | 'member', locale?: string, appRoles?: string[]): Promise<void>;
   getInvitation(email: string, token: string): Promise<Invitation>;
   activate(
     payload: { email: string; token: string; password: string },
@@ -85,6 +85,7 @@ export interface RhAuthStore {
   listTeamMembers(): Promise<TeamMember[]>;
   removeMember(email: string): Promise<void>;
   updateMemberRole(email: string, role: 'owner' | 'member'): Promise<void>;
+  updateMemberAppRoles(email: string, appRoles: string[]): Promise<void>;
   createTeam(teamName: string): Promise<TeamMembership>;
   updateTeam(updates: { name?: string; description?: string }): Promise<void>;
   deleteTeam(): Promise<void>;
@@ -200,7 +201,7 @@ export function createRhAuthStore(config: AuthConfig): RhAuthStore {
     api: (path, init) => kit.apiFetch(config, path, init),
     acceptConsents,
     renewToken: (mode = 'bearer') => kit.renewToken(config, mode),
-    invite: (email, role, locale) => kit.invite(config, email, role, locale),
+    invite: (email, role, locale, appRoles) => kit.invite(config, email, role, locale, appRoles),
     getInvitation: (email, token) => kit.getInvitation(config, email, token),
     activate: async (payload, mode = 'bearer') => {
       await kit.activate(config, payload, mode);
@@ -213,6 +214,7 @@ export function createRhAuthStore(config: AuthConfig): RhAuthStore {
     listTeamMembers: () => kit.listTeamMembers(config),
     removeMember: (email) => kit.removeMember(config, email),
     updateMemberRole: (email, role) => kit.updateMemberRole(config, email, role),
+    updateMemberAppRoles: (email, appRoles) => kit.updateMemberAppRoles(config, email, appRoles),
     createTeam: (teamName) => kit.createTeam(config, teamName),
     updateTeam: (updates) => kit.updateTeam(config, updates),
     deleteTeam: () => kit.deleteTeam(config),

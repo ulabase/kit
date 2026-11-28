@@ -23,6 +23,19 @@ export async function updateMemberRole(config: AuthConfig, email: string, role: 
   await apiFetch(config, '/auth/member-role', { method: 'PATCH', body: JSON.stringify({ email, role }) });
 }
 
+/**
+ * Sets the application roles of a member of the caller's active team: names the app defines
+ * next to `role`, such as `'manager'` or `'billing-contact'`, which ACL rules read as
+ * `@team.appRoles` and `@teams.<appRole>`. They replace the member's current ones; `[]` removes
+ * them. The role is left as it is. Owner only.
+ *
+ * A name cannot be blank, contain `.` or start with `$`, and cannot be `_id`, `owner` or
+ * `member` (the membership roles); the service answers `400` otherwise. Needs RESTHeart 9.19.0.
+ */
+export async function updateMemberAppRoles(config: AuthConfig, email: string, appRoles: string[]): Promise<void> {
+  await apiFetch(config, '/auth/member-role', { method: 'PATCH', body: JSON.stringify({ email, appRoles }) });
+}
+
 /** Creates an additional team for the caller, who becomes its owner. restheart#643. */
 export async function createTeam(config: AuthConfig, teamName: string): Promise<TeamMembership> {
   const res = await apiFetch(config, '/auth/teams', { method: 'POST', body: JSON.stringify({ teamName }) });

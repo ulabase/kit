@@ -167,7 +167,7 @@ Every adapter exposes the same surface, so one starter specification serves all 
 `changePassword`, `updateUser`, `api`, `acceptConsents`, `renewToken`, `invite`, `getInvitation`,
 `activate`, `acceptInvite`, `resendInvite`,
 `listInvitations`, `loadTeams`, `switchTeam`, `listTeamMembers`, `removeMember`,
-`updateMemberRole`, `createTeam`, `updateTeam`, `deleteTeam`, `clearSession`.
+`updateMemberRole`, `updateMemberAppRoles`, `createTeam`, `updateTeam`, `deleteTeam`, `clearSession`.
 
 **Two behaviours that are easy to miss:** `checkSession()` also loads teams (short-circuiting
 to `null` with no HTTP call when there is no stored token), and `login()` also loads teams in
