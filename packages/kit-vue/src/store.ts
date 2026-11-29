@@ -64,6 +64,17 @@ export interface RhAuthStore {
    */
   api(path: string, init?: RequestInit): Promise<Response>;
   /**
+   * Reads a stream of Server-Sent Events, such as a change stream
+   * (`/<collection>/_streams/<uri>`), with the session applied, and opens it again after it
+   * drops. Returns the function that closes it: call it in `onUnmounted`.
+   *
+   * ```ts
+   * const close = auth.stream('/orders/_streams/mine', { onEvent: () => reload() });
+   * onUnmounted(close);
+   * ```
+   */
+  stream(path: string, handlers: kit.StreamHandlers, options?: kit.StreamOptions): () => void;
+  /**
    * Record the signed-in user's acceptance of the application's consents,
    * renew the token so the guard sees it, and update `user` with the result.
    */
@@ -199,6 +210,7 @@ export function createRhAuthStore(config: AuthConfig): RhAuthStore {
     changePassword: (current, next) => kit.changePassword(config, current, next),
     updateUser: (email, updates) => kit.updateUser(config, email, updates),
     api: (path, init) => kit.apiFetch(config, path, init),
+    stream: (path, handlers, options) => kit.stream(config, path, handlers, options),
     acceptConsents,
     renewToken: (mode = 'bearer') => kit.renewToken(config, mode),
     invite: (email, role, locale, appRoles) => kit.invite(config, email, role, locale, appRoles),

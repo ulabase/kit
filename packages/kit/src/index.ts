@@ -1,6 +1,8 @@
 export type { AuthConfig, UserInfo, LoginMode, TeamMembership, TeamMember, Invitation, PendingInvitation, ApiError } from './types.js';
 export type { Plan, PlanPrice, Subscription, Licenses, GrantLicenseResult, CatalogItem, Order, OrderStatus, OrderLineItem } from './types.js';
 export { isValidApiBaseUrl, setToken, getToken, clearToken, getTokenExpiry, getTokenClaims, apiFetch } from './client.js';
+export { stream } from './stream.js';
+export type { StreamEvent, StreamHandlers, StreamOptions } from './stream.js';
 export { register, verify, buildVerifyUrl, login, logout, checkSession, getUserInfo, renewToken, scheduleRefresh, cancelRefresh, applyBearerDelivery } from './auth.js';
 export { invite, getInvitation, activate, acceptInvite, resendInvite, listInvitations } from './invite.js';
 export { getTeams, switchTeam, listTeamMembers, removeMember, updateMemberRole, updateMemberAppRoles, createTeam, updateTeam, deleteTeam } from './team.js';

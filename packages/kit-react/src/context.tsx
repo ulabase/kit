@@ -80,6 +80,16 @@ export interface RhAuth {
    */
   api(path: string, init?: RequestInit): Promise<Response>;
   /**
+   * Reads a stream of Server-Sent Events, such as a change stream
+   * (`/<collection>/_streams/<uri>`), with the session applied, and opens it again after it
+   * drops. Returns the function that closes it: call it from the cleanup of an effect.
+   *
+   * ```tsx
+   * useEffect(() => auth.stream('/orders/_streams/mine', { onEvent: () => reload() }), []);
+   * ```
+   */
+  stream(path: string, handlers: kit.StreamHandlers, options?: kit.StreamOptions): () => void;
+  /**
    * Record the signed-in user's acceptance of the application's consents,
    * renew the token so the guard sees it, and update `user` with the result.
    */
@@ -254,6 +264,10 @@ export function RhAuthProvider({ config, children }: RhAuthProviderProps): React
     (path: string, init?: RequestInit) => kit.apiFetch(configRef.current, path, init),
     []
   );
+  const stream = useCallback(
+    (path: string, handlers: kit.StreamHandlers, options?: kit.StreamOptions) => kit.stream(configRef.current, path, handlers, options),
+    []
+  );
   const acceptConsents = useCallback(
     async (body?: Record<string, unknown>, mode: LoginMode = 'bearer'): Promise<UserInfo> => {
       // The user document may be missing precisely because the rule is blocking
@@ -348,6 +362,7 @@ export function RhAuthProvider({ config, children }: RhAuthProviderProps): React
       updateProfile,
       updateUser,
       api,
+      stream,
       acceptConsents,
       renewToken,
       changePassword,
@@ -382,6 +397,7 @@ export function RhAuthProvider({ config, children }: RhAuthProviderProps): React
       updateProfile,
       updateUser,
       api,
+      stream,
       acceptConsents,
       renewToken,
       changePassword,

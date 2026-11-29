@@ -133,6 +133,12 @@ those two only on a service that knows it.
 | `scheduleRefresh(config)` | Schedule proactive token renewal (called automatically by `login`) |
 | `cancelRefresh()` | Cancel a pending refresh timer |
 
+### Live updates
+
+| Function | Description |
+|---|---|
+| `stream(config, path, handlers, options?)` | Read a change stream over Server-Sent Events; returns the function that closes it. Always `fetch`, never `config.transport`; opens again after a drop, stops on a `4xx`. `handlers`: `onEvent`, `onOpen`, `onError(err, retrying)` |
+
 ### Invitations
 
 | Function | Description |

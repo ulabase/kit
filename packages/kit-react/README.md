@@ -99,6 +99,7 @@ auth.updateTeam(updates)
 auth.deleteTeam()
 auth.clearSession()
 auth.api(path, init?)                 // Promise<Response> — your own collections, session applied
+auth.stream(path, handlers, options?) // () => void — a change stream over Server-Sent Events
 ```
 
 ### Your own collections
@@ -120,6 +121,19 @@ useEffect(() => {
 
 Pass a path, not a URL. Any non-2xx rejects with an `ApiError` (`{ status, message }`), so a
 `451` from a Guards rule or a `403` from an ACL is something you branch on rather than parse.
+
+### Live updates
+
+`auth.stream` reads a change stream over Server-Sent Events and returns the function that
+closes it. It opens the stream again after it drops, and `onOpen` runs at each opening: the
+moment to read again what changed meanwhile.
+
+```tsx
+useEffect(() => auth.stream('/orders/_streams/mine', { onEvent: () => reload(), onOpen: () => reload() }), [auth.stream]);
+```
+
+`onError(err, retrying)` reports each failure; on a `4xx` such as a refused permission the
+stream stops for good.
 
 ## Guards
 

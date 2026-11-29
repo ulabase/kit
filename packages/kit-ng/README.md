@@ -115,6 +115,25 @@ it everywhere would hand it to whatever third party the app happens to call. An
 `Authorization` header you set yourself is left alone. The `401` handling applies to every
 request either way, because that is about the session and not the target.
 
+### Live updates
+
+A stream never ends, and `HttpClient` hands over a response only once it has ended: read a
+change stream with `RhAuthService.stream`, which uses `fetch` and opens the stream again after
+it drops. Unsubscribing closes it.
+
+```typescript
+private readonly auth = inject(RhAuthService);
+
+ngOnInit() {
+  this.auth.stream('/orders/_streams/mine', { onOpen: () => this.reload() })
+    .pipe(takeUntilDestroyed(this.destroyRef))
+    .subscribe(() => this.reload());
+}
+```
+
+The Observable errors only when the stream stops for good, on a `4xx` such as a refused
+permission.
+
 Adding your own interceptor alongside it takes a second `provideHttpClient` call, *after*
 `provideRhAuth`; `withInterceptors` registers each function as a `multi` provider, so the two
 add up rather than replacing one another. Do not name `rhAuthInterceptor` again there — it is

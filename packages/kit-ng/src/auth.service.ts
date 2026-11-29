@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, catchError, from, map, of, switchMap, tap, throwError } from 'rxjs';
-import type { UserInfo, TeamMembership, TeamMember, PendingInvitation, AuthConfig, LoginMode } from '@ulabase/kit';
+import type { UserInfo, TeamMembership, TeamMember, PendingInvitation, AuthConfig, LoginMode, StreamEvent, StreamOptions } from '@ulabase/kit';
 import * as kit from '@ulabase/kit';
 import { RH_AUTH_CONFIG } from './tokens.js';
 
@@ -240,8 +240,41 @@ export class RhAuthService {
    * ```
    *
    * Rejects with an `ApiError` (`{ status, message }`) on any non-2xx response.
+   *
+   * Not for a stream of Server-Sent Events: through `HttpClient` the response is handed over
+   * only once it has ended, and a stream never ends. Use {@link stream}.
    */
   api(path: string, init?: RequestInit): Observable<Response> {
     return from(kit.apiFetch(this.config, path, init));
+  }
+
+  /**
+   * The events of a Server-Sent Events stream, such as a change stream
+   * (`/<collection>/_streams/<uri>`), with the session applied. It reads with `fetch`, never
+   * through `HttpClient`, and opens the stream again after it drops; unsubscribing closes it.
+   *
+   * The Observable errors only when the stream stops for good, on a `4xx` such as an expired
+   * session or a refused permission. `onOpen` is called at the start and after each reopening,
+   * the moment to read again what may have changed while the stream was down.
+   *
+   * ```ts
+   * this.auth.stream('/orders/_streams/mine').subscribe(e => this.reload());
+   * ```
+   */
+  stream(path: string, options?: StreamOptions & { onOpen?: () => void }): Observable<StreamEvent> {
+    return new Observable<StreamEvent>(subscriber =>
+      kit.stream(
+        this.config,
+        path,
+        {
+          onEvent: e => subscriber.next(e),
+          onOpen: options?.onOpen,
+          onError: (err, retrying) => {
+            if (!retrying) subscriber.error(err);
+          },
+        },
+        options,
+      ),
+    );
   }
 }
