@@ -12,6 +12,7 @@ import type {
   WaitOptions,
   CatalogQuery,
   CheckoutOptions,
+  PortalOptions,
 } from '@ulabase/kit';
 
 /**
@@ -53,7 +54,7 @@ export interface RhPaymentsStore {
    */
   createCheckoutSession(plan: string, interval: 'month' | 'year', localeOrOptions?: string | CheckoutOptions): Promise<{ url: string }>;
   /** Open the Stripe Customer Portal for self-service plan changes. */
-  openBillingPortal(locale?: string): Promise<{ url: string }>;
+  openBillingPortal(localeOrOptions?: string | PortalOptions): Promise<{ url: string }>;
   /** The team's seat licences. Requires `canManageBilling`. */
   getLicenses(): Promise<Licenses>;
   /**
@@ -169,7 +170,7 @@ export function createRhPaymentsStore(
     getPlans: () => kit.getPlans(config),
     createCheckoutSession: (plan, interval, localeOrOptions) => kit.createCheckoutSession(config, plan, interval, localeOrOptions),
 
-    openBillingPortal: (locale) => kit.openBillingPortal(config, locale),
+    openBillingPortal: (localeOrOptions) => kit.openBillingPortal(config, localeOrOptions),
     getLicenses: () => kit.getLicenses(config),
     grantLicense: (userId) => kit.grantLicense(config, userId),
     revokeLicense: (userId) => kit.revokeLicense(config, userId),

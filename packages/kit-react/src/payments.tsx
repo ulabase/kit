@@ -20,6 +20,7 @@ import type {
   Subscription,
   WaitOptions,
   CheckoutOptions,
+  PortalOptions,
 } from '@ulabase/kit';
 import { useAuth } from './context.js';
 
@@ -63,7 +64,7 @@ export interface RhPayments {
    */
   createCheckoutSession(plan: string, interval: 'month' | 'year', localeOrOptions?: string | CheckoutOptions): Promise<{ url: string }>;
   /** Open the Stripe Customer Portal for self-service plan changes. */
-  openBillingPortal(locale?: string): Promise<{ url: string }>;
+  openBillingPortal(localeOrOptions?: string | PortalOptions): Promise<{ url: string }>;
   /** The team's seat licences. Requires `canManageBilling`. */
   getLicenses(): Promise<Licenses>;
   /**
@@ -199,7 +200,7 @@ export function RhPaymentsProvider({ config, children }: RhPaymentsProviderProps
     []
   );
   const openBillingPortal = useCallback(
-    (locale?: string) => kit.openBillingPortal(configRef.current, locale),
+    (localeOrOptions?: string | PortalOptions) => kit.openBillingPortal(configRef.current, localeOrOptions),
     []
   );
   const getLicenses = useCallback(

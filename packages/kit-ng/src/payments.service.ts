@@ -11,6 +11,7 @@ import type {
   WaitOptions,
   CatalogQuery,
   CheckoutOptions,
+  PortalOptions,
 } from '@ulabase/kit';
 import * as kit from '@ulabase/kit';
 import { RH_AUTH_CONFIG } from './tokens.js';
@@ -108,8 +109,8 @@ export class RhPaymentsService {
   }
 
   /** Open the Stripe Customer Portal for self-service plan changes. */
-  openBillingPortal(locale?: string): Observable<{ url: string }> {
-    return from(kit.openBillingPortal(this.config, locale));
+  openBillingPortal(localeOrOptions?: string | PortalOptions): Observable<{ url: string }> {
+    return from(kit.openBillingPortal(this.config, localeOrOptions));
   }
 
   /** The team's seat licences. Requires `canManageBilling`. */

@@ -235,3 +235,32 @@ describe('seats at checkout (RESTHeart 9.20.0, #848)', () => {
     expect(JSON.parse(String(withLocale.calls[0].init?.body))).toEqual({ plan: 'pro', interval: 'month', locale: 'it' });
   });
 });
+
+describe('seats in the portal (RESTHeart 9.21.0, #851)', () => {
+  function capture() {
+    const calls: { url: string; init?: RequestInit }[] = [];
+    const config: AuthConfig = {
+      apiBaseUrl,
+      onError: () => {},
+      transport: async (url: string, init?: RequestInit) => {
+        calls.push({ url, init });
+        return new Response(JSON.stringify({ url: 'u' }), { status: 201 });
+      },
+    };
+    return { calls, config };
+  }
+
+  it('openBillingPortal sends the seats when given, a locale alone as before, and no body without either', async () => {
+    const withSeats = capture();
+    await openBillingPortal(withSeats.config, { seats: 5 });
+    expect(JSON.parse(String(withSeats.calls[0].init?.body))).toEqual({ seats: 5 });
+
+    const withLocale = capture();
+    await openBillingPortal(withLocale.config, 'it');
+    expect(JSON.parse(String(withLocale.calls[0].init?.body))).toEqual({ locale: 'it' });
+
+    const bare = capture();
+    await openBillingPortal(bare.config);
+    expect(bare.calls[0].init?.body).toBeUndefined();
+  });
+});

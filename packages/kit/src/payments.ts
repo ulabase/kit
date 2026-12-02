@@ -108,17 +108,34 @@ export interface CheckoutOptions {
  * Portal has nothing to manage without a Stripe Customer behind it. Route a
  * `402` to {@link createCheckoutSession} instead of retrying the Portal.
  *
- * @param locale Optional. The language of the Portal, with the same rule as
- *               {@link createCheckoutSession}. Needs RESTHeart 9.17.1.
+ * With `seats`, on a per-seat plan, the Portal opens on Stripe's confirmation of that quantity:
+ * Stripe shows the amount and asks to confirm, then goes back to the return url. **Rejects with
+ * `status: 409`** without an active per-seat subscription, **`400`** below the seats in use,
+ * above the plan's `seats.max`, or for the current quantity. Needs RESTHeart 9.21.0 (#851).
+ *
+ * @param localeOrOptions Optional. The language of the Portal, with the same rule as
+ *               {@link createCheckoutSession} (RESTHeart 9.17.1), alone or with `seats`.
  */
-export async function openBillingPortal(config: AuthConfig, locale?: string): Promise<{ url: string }> {
-  // no body without a locale, as before: an older service is sent nothing new
+export async function openBillingPortal(config: AuthConfig, localeOrOptions?: string | PortalOptions): Promise<{ url: string }> {
+  const options: PortalOptions = typeof localeOrOptions === 'string' ? { locale: localeOrOptions } : localeOrOptions ?? {};
+  // only what is given, and no body at all without anything: an older service is sent nothing new
+  const body: Record<string, unknown> = {};
+  if (options.locale) body['locale'] = options.locale;
+  if (options.seats !== undefined) body['seats'] = options.seats;
   const res = await apiFetch(
     config,
     '/stripe/portal',
-    locale ? { method: 'POST', body: JSON.stringify({ locale }) } : { method: 'POST' }
+    Object.keys(body).length ? { method: 'POST', body: JSON.stringify(body) } : { method: 'POST' }
   );
   return res.json() as Promise<{ url: string }>;
+}
+
+/** The options of {@link openBillingPortal}. */
+export interface PortalOptions {
+  /** The language of the Portal. */
+  locale?: string;
+  /** For a per-seat plan, the seats to confirm on Stripe's page. Needs RESTHeart 9.21.0. */
+  seats?: number;
 }
 
 // ── Seat licences ────────────────────────────────────────────────────────────
