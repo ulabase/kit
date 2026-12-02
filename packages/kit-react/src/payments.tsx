@@ -19,6 +19,7 @@ import type {
   Plan,
   Subscription,
   WaitOptions,
+  CheckoutOptions,
 } from '@ulabase/kit';
 import { useAuth } from './context.js';
 
@@ -60,7 +61,7 @@ export interface RhPayments {
    * **Rejects with `status: 409`** when the team already has an active
    * subscription — send them to {@link openBillingPortal} instead.
    */
-  createCheckoutSession(plan: string, interval: 'month' | 'year', locale?: string): Promise<{ url: string }>;
+  createCheckoutSession(plan: string, interval: 'month' | 'year', localeOrOptions?: string | CheckoutOptions): Promise<{ url: string }>;
   /** Open the Stripe Customer Portal for self-service plan changes. */
   openBillingPortal(locale?: string): Promise<{ url: string }>;
   /** The team's seat licences. Requires `canManageBilling`. */
@@ -193,8 +194,8 @@ export function RhPaymentsProvider({ config, children }: RhPaymentsProviderProps
     []
   );
   const createCheckoutSession = useCallback(
-    (plan: string, interval: 'month' | 'year', locale?: string) =>
-      kit.createCheckoutSession(configRef.current, plan, interval, locale),
+    (plan: string, interval: 'month' | 'year', localeOrOptions?: string | CheckoutOptions) =>
+      kit.createCheckoutSession(configRef.current, plan, interval, localeOrOptions),
     []
   );
   const openBillingPortal = useCallback(

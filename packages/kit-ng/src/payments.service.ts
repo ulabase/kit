@@ -10,6 +10,7 @@ import type {
   Subscription,
   WaitOptions,
   CatalogQuery,
+  CheckoutOptions,
 } from '@ulabase/kit';
 import * as kit from '@ulabase/kit';
 import { RH_AUTH_CONFIG } from './tokens.js';
@@ -102,8 +103,8 @@ export class RhPaymentsService {
    * **Rejects with `status: 409`** when the team already has an active
    * subscription — send them to {@link openBillingPortal} instead.
    */
-  createCheckoutSession(plan: string, interval: 'month' | 'year', locale?: string): Observable<{ url: string }> {
-    return from(kit.createCheckoutSession(this.config, plan, interval, locale));
+  createCheckoutSession(plan: string, interval: 'month' | 'year', localeOrOptions?: string | CheckoutOptions): Observable<{ url: string }> {
+    return from(kit.createCheckoutSession(this.config, plan, interval, localeOrOptions));
   }
 
   /** Open the Stripe Customer Portal for self-service plan changes. */

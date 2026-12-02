@@ -9,18 +9,8 @@ export { getTeams, switchTeam, listTeamMembers, removeMember, updateMemberRole, 
 export { forgotPassword, resetPassword } from './password.js';
 export { updateProfile, updateUser, changePassword } from './profile.js';
 export { acceptConsents } from './consents.js';
-export {
-  getPlans,
-  getSubscription,
-  createCheckoutSession,
-  openBillingPortal,
-  getLicenses,
-  grantLicense,
-  revokeLicense,
-  waitForSubscription,
-  WaitTimeoutError,
-} from './payments.js';
-export type { WaitOptions } from './payments.js';
+export { getPlans, getSubscription, createCheckoutSession, openBillingPortal, getLicenses, grantLicense, revokeLicense, waitForSubscription, WaitTimeoutError } from './payments.js';
+export type { WaitOptions, CheckoutOptions } from './payments.js';
 export { getCatalog, getCatalogItem, createOrder, getOrder, waitForOrder, readOrderRef, clearOrderRef } from './orders.js';
 export type { OrderRef, CatalogQuery, OrderItem, CreateOrderOptions } from './orders.js';
 export {

@@ -74,13 +74,27 @@ export async function createCheckoutSession(
   config: AuthConfig,
   plan: string,
   interval: 'month' | 'year',
-  locale?: string
+  localeOrOptions?: string | CheckoutOptions
 ): Promise<{ url: string }> {
-  const res = await apiFetch(config, '/stripe/checkout', {
-    method: 'POST',
-    body: JSON.stringify(locale ? { plan, interval, locale } : { plan, interval }),
-  });
+  const options: CheckoutOptions = typeof localeOrOptions === 'string' ? { locale: localeOrOptions } : localeOrOptions ?? {};
+  // only what is given: an older service is sent nothing new
+  const body: Record<string, unknown> = { plan, interval };
+  if (options.locale) body['locale'] = options.locale;
+  if (options.quantity !== undefined) body['quantity'] = options.quantity;
+  const res = await apiFetch(config, '/stripe/checkout', { method: 'POST', body: JSON.stringify(body) });
   return res.json() as Promise<{ url: string }>;
+}
+
+/** The options of {@link createCheckoutSession}. */
+export interface CheckoutOptions {
+  /** The language of the Checkout page. */
+  locale?: string;
+  /**
+   * For a per-seat plan, the seats to buy: at least the seats in use and at least one, at most
+   * the plan's `seats.max`. The service answers `400` outside those bounds. Needs RESTHeart 9.20.0;
+   * an older service ignores it and pre-fills the seats in use.
+   */
+  quantity?: number;
 }
 
 /**

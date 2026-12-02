@@ -11,6 +11,7 @@ import type {
   UserInfo,
   WaitOptions,
   CatalogQuery,
+  CheckoutOptions,
 } from '@ulabase/kit';
 
 /**
@@ -50,7 +51,7 @@ export interface RhPaymentsStore {
    * **Rejects with `status: 409`** when the team already has an active
    * subscription — send them to {@link openBillingPortal} instead.
    */
-  createCheckoutSession(plan: string, interval: 'month' | 'year', locale?: string): Promise<{ url: string }>;
+  createCheckoutSession(plan: string, interval: 'month' | 'year', localeOrOptions?: string | CheckoutOptions): Promise<{ url: string }>;
   /** Open the Stripe Customer Portal for self-service plan changes. */
   openBillingPortal(locale?: string): Promise<{ url: string }>;
   /** The team's seat licences. Requires `canManageBilling`. */
@@ -166,7 +167,8 @@ export function createRhPaymentsStore(
 
     loadSubscription,
     getPlans: () => kit.getPlans(config),
-    createCheckoutSession: (plan, interval, locale) => kit.createCheckoutSession(config, plan, interval, locale),
+    createCheckoutSession: (plan, interval, localeOrOptions) => kit.createCheckoutSession(config, plan, interval, localeOrOptions),
+
     openBillingPortal: (locale) => kit.openBillingPortal(config, locale),
     getLicenses: () => kit.getLicenses(config),
     grantLicense: (userId) => kit.grantLicense(config, userId),

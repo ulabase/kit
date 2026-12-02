@@ -210,3 +210,28 @@ describe('waitForSubscription', () => {
     expect(transport).toHaveBeenCalledWith(`${apiBaseUrl}/stripe/subscription`, expect.anything());
   });
 });
+
+describe('seats at checkout (RESTHeart 9.20.0, #848)', () => {
+  function capture(response: Response) {
+    const calls: { url: string; init?: RequestInit }[] = [];
+    const config: AuthConfig = {
+      apiBaseUrl,
+      onError: () => {},
+      transport: async (url: string, init?: RequestInit) => {
+        calls.push({ url, init });
+        return response;
+      },
+    };
+    return { calls, config };
+  }
+
+  it('createCheckoutSession sends the quantity when given, and only then', async () => {
+    const withQuantity = capture(new Response(JSON.stringify({ url: 'u' }), { status: 201 }));
+    await createCheckoutSession(withQuantity.config, 'pro', 'month', { quantity: 3, locale: 'it' });
+    expect(JSON.parse(String(withQuantity.calls[0].init?.body))).toEqual({ plan: 'pro', interval: 'month', locale: 'it', quantity: 3 });
+
+    const withLocale = capture(new Response(JSON.stringify({ url: 'u' }), { status: 201 }));
+    await createCheckoutSession(withLocale.config, 'pro', 'month', 'it');
+    expect(JSON.parse(String(withLocale.calls[0].init?.body))).toEqual({ plan: 'pro', interval: 'month', locale: 'it' });
+  });
+});
