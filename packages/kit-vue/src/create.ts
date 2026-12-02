@@ -1,5 +1,6 @@
 import type { App } from 'vue';
 import type { AuthConfig } from '@ulabase/kit';
+import * as kit from '@ulabase/kit';
 import { createRhAuthStore, type RhAuthStore } from './store.js';
 import { buildGuards, type GuardOptions, type RhGuards } from './guards.js';
 import { RH_AUTH_KEY } from './keys.js';
@@ -36,6 +37,16 @@ export function createRhAuth(config: AuthConfig, options: GuardOptions = {}): Rh
     publicGuard,
     install(app: App): void {
       app.provide(RH_AUTH_KEY, store);
+      // The session ended on its own while the user was signed in: to the sign-in page, which
+      // reads ?error=session_expired. The router is looked up when it happens, so the order of
+      // app.use(router) and app.use(auth) does not matter.
+      kit.onSessionExpired(() => {
+        if (!store.sessionExpired.value) return;
+        const router = app.config.globalProperties.$router as
+          | { push(to: { path: string; query: Record<string, string> }): Promise<unknown> }
+          | undefined;
+        void router?.push({ path: options.loginPath ?? '/auth/login', query: { error: 'session_expired' } });
+      });
     },
   };
 }

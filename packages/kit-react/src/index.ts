@@ -1,4 +1,4 @@
-export { RhAuthProvider, useAuth } from './context.js';
+export { RhAuthProvider, useAuth, isTemporaryFailure } from './context.js';
 export type { RhAuth, RhAuthProviderProps } from './context.js';
 export { RhPaymentsProvider, usePayments } from './payments.js';
 export type { RhPayments, RhPaymentsProviderProps } from './payments.js';

@@ -1,9 +1,54 @@
-import type { AuthConfig, UserInfo, LoginMode } from './types.js';
-import { apiFetch, setToken, getToken, clearToken, getTokenExpiry } from './client.js';
+import type { AuthConfig, UserInfo, LoginMode, RetryWait } from './types.js';
+import { apiFetch, setToken, getToken, clearToken, getTokenExpiry, expireSession, onSessionExpired, isTokenExpired } from './client.js';
 
 // ── Proactive refresh ───────────────────────────────────────────────────────
 
 let _refreshTimerId: ReturnType<typeof setTimeout> | null = null;
+/** When the scheduled refresh is due, in ms since the epoch: what a page waking up compares to. */
+let _refreshDueAt: number | null = null;
+/** The config of the last {@link scheduleRefresh}, for the refresh a page waking up starts. */
+let _refreshConfig: AuthConfig | null = null;
+let _wakeListening = false;
+
+// an expired session has nothing left to refresh
+onSessionExpired(() => cancelRefresh());
+
+/**
+ * A timer does not run while the computer sleeps, and a background tab's timers are slowed: a
+ * page left open overnight wakes with its refresh never done and its token expired. When the page
+ * becomes visible again, or the network comes back, the token is looked at: expired, the session
+ * ends ({@link expireSession}); past the time of its refresh, it is renewed now.
+ */
+function listenForWake(): void {
+  if (_wakeListening || typeof document === 'undefined' || typeof window === 'undefined') return;
+  _wakeListening = true;
+  const wake = () => {
+    if (document.visibilityState === 'visible') void refreshOnWake();
+  };
+  document.addEventListener('visibilitychange', wake);
+  window.addEventListener('online', wake);
+}
+
+async function refreshOnWake(): Promise<void> {
+  const config = _refreshConfig;
+  const token = getToken();
+  if (!config || !token) return;
+  if (isTokenExpired(token)) {
+    expireSession();
+    return;
+  }
+  if (_refreshDueAt !== null && Date.now() >= _refreshDueAt) {
+    try {
+      await renewToken(config);
+      scheduleRefresh(config);
+    } catch {
+      // a renewal refused while the token is still valid leaves it to expire; one already
+      // expired ends the session
+      const current = getToken();
+      if (current && isTokenExpired(current)) expireSession();
+    }
+  }
+}
 
 /**
  * Schedule a proactive token refresh at 80% of the token's remaining TTL.
@@ -23,6 +68,9 @@ export function scheduleRefresh(config: AuthConfig): void {
   if (ttlMs <= 0) return; // already expired
 
   const refreshAt = ttlMs * 0.8; // 80% of TTL
+  _refreshConfig = config;
+  _refreshDueAt = Date.now() + refreshAt;
+  listenForWake();
   _refreshTimerId = setTimeout(async () => {
     try {
       await renewToken(config);
@@ -75,6 +123,7 @@ export function cancelRefresh(): void {
     clearTimeout(_refreshTimerId);
     _refreshTimerId = null;
   }
+  _refreshDueAt = null;
 }
 
 // ── Bearer token extraction from auto-login responses ───────────────────────
@@ -293,17 +342,36 @@ const RATE_LIMITED_WAIT_SECONDS = 20;
  * seconds, else {@link RATE_LIMITED_WAIT_SECONDS}), a 5xx or a network error (status 0) after a
  * short pause; four attempts in all. Any other error, and the last one, are thrown as they came.
  */
-async function withRetry<T>(call: () => Promise<T>): Promise<T> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await call();
-    } catch (err: unknown) {
-      const e = err as { status?: number; retryAfter?: number };
-      const temporary = e?.status === 429 || e?.status === 0 || (e?.status ?? 0) >= 500;
-      if (!temporary || attempt === 4) throw err;
-      const seconds = e?.status === 429 ? Math.min(e.retryAfter ?? RATE_LIMITED_WAIT_SECONDS, 60) : attempt;
-      await new Promise(resolve => setTimeout(resolve, seconds * 1000));
+const ATTEMPTS = 4;
+
+async function withRetry<T>(config: AuthConfig, call: () => Promise<T>): Promise<T> {
+  let waited = false;
+  try {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await call();
+      } catch (err: unknown) {
+        const e = err as { status?: number; retryAfter?: number };
+        const temporary = e?.status === 429 || e?.status === 0 || (e?.status ?? 0) >= 500;
+        if (!temporary || attempt === ATTEMPTS) throw err;
+        const seconds = e?.status === 429 ? Math.min(e.retryAfter ?? RATE_LIMITED_WAIT_SECONDS, 60) : attempt;
+        const wait: RetryWait = { status: e?.status ?? 0, attempt, attempts: ATTEMPTS, seconds, until: Date.now() + seconds * 1000 };
+        waited = true;
+        notifyRetry(config, wait);
+        await new Promise(resolve => setTimeout(resolve, seconds * 1000));
+      }
     }
+  } finally {
+    // the check succeeded or gave up: no wait any more
+    if (waited) notifyRetry(config, null);
+  }
+}
+
+function notifyRetry(config: AuthConfig, wait: RetryWait | null): void {
+  try {
+    config.onRetry?.(wait);
+  } catch {
+    // an observer failing does not change the check
   }
 }
 
@@ -325,12 +393,17 @@ export async function checkSession<E extends object = Record<never, never>>(conf
   // Only 401 and 403 end the session: a 429, a 5xx or a dropped connection says nothing about
   // the token, so the check waits and tries again before giving up.
   try {
-    const user = await withRetry(() => getUserInfo<E>(config));
+    const user = await withRetry(config, () => getUserInfo<E>(config));
     if (user.roles.includes('$unauthenticated')) {
       clearToken();
       cancelRefresh();
       return null;
     }
+    // A session restored from the browser's store, on a page load, gets its refresh too: before,
+    // only login and a token in the URL scheduled one, so a reloaded page never renewed its token
+    // and lost the session when it expired. It also listens for the page waking up. Server
+    // runtimes, with their own token source and sink, refresh nothing here.
+    if (!config.getToken && !config.setToken) scheduleRefresh(config);
     return user;
   } catch (err: unknown) {
     const e = err as { status?: number };

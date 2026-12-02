@@ -1,4 +1,4 @@
-import { getToken } from './client.js';
+import { getToken, isTokenExpired, expireSession } from './client.js';
 import type { ApiError, AuthConfig } from './types.js';
 
 /** One Server-Sent Event: its `data`, parsed as JSON when it is JSON, and its `id` and `event`. */
@@ -93,6 +93,8 @@ export function stream(config: AuthConfig, path: string, handlers: StreamHandler
       const retryAfter = Number(res.headers.get('Retry-After'));
       if (retryAfter > 0) err.retryAfter = retryAfter;
       config.onError?.(err);
+      // as in apiFetch: a 401 to the browser's own token, once expired, ends the session
+      if (res.status === 401 && token && !config.getToken && isTokenExpired(token)) expireSession();
       fail(err);
       return;
     }

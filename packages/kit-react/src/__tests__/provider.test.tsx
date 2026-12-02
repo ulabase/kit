@@ -69,7 +69,7 @@ describe('methods update the shared state', () => {
     expect(result.current.user?._id).toBe('a@b.com');
     expect(result.current.teams).toHaveLength(2);
     expect(result.current.hasMultipleTeams).toBe(true);
-    expect(kit.login).toHaveBeenCalledWith(config, 'a@b.com', 'pw', 'bearer');
+    expect(kit.login).toHaveBeenCalledWith(expect.objectContaining(config), 'a@b.com', 'pw', 'bearer');
   });
 
   it('logout clears user and teams', async () => {
@@ -99,7 +99,7 @@ describe('methods update the shared state', () => {
       await result.current.switchTeam({ $oid: '2' });
     });
 
-    expect(kit.switchTeam).toHaveBeenCalledWith(config, { $oid: '2' }, 'bearer');
+    expect(kit.switchTeam).toHaveBeenCalledWith(expect.objectContaining(config), { $oid: '2' }, 'bearer');
     expect(kit.checkSession).toHaveBeenCalledOnce(); // re-check after switch
   });
 
@@ -119,7 +119,7 @@ describe('methods update the shared state', () => {
       await result.current.acceptInvite('invite-token');
     });
 
-    expect(kit.acceptInvite).toHaveBeenCalledWith(config, 'invite-token');
+    expect(kit.acceptInvite).toHaveBeenCalledWith(expect.objectContaining(config), 'invite-token');
     expect(result.current.teams).toHaveLength(2);
   });
 

@@ -73,11 +73,56 @@ export function getToken(): string | null {
 
   const expMs = getTokenExpiry(token);
   if (expMs !== null && expMs <= Date.now()) {
-    clearToken();
+    // the session ended while nobody was looking (a tab left open overnight): the token goes, and
+    // the listeners are told, once, since the next read finds no token
+    expireSession();
     return null;
   }
 
   return token;
+}
+
+// ── Session expiry ──────────────────────────────────────────────────────────
+
+const _sessionExpiredListeners = new Set<() => void>();
+
+/**
+ * Be told when the session ends on its own: the token expired, which the kit finds out on a `401`
+ * to a request that carried it, or when the page wakes after the token's lifetime (a laptop
+ * asleep overnight). The token is already cleared when the listener runs. The adapters use this
+ * to clear their user and, in kit-ng, to go to the sign-in page.
+ *
+ * @returns a function that removes the listener
+ */
+export function onSessionExpired(listener: () => void): () => void {
+  _sessionExpiredListeners.add(listener);
+  return () => {
+    _sessionExpiredListeners.delete(listener);
+  };
+}
+
+/** Clears the token and tells every {@link onSessionExpired} listener. */
+export function expireSession(): void {
+  clearToken();
+  for (const listener of [..._sessionExpiredListeners]) {
+    try {
+      listener();
+    } catch {
+      // one listener failing does not keep the others from hearing it
+    }
+  }
+}
+
+/**
+ * How early a token counts as expired, for a clock a little ahead of the service's: a `401` to a
+ * token that expires within this margin is taken as its expiry.
+ */
+const EXPIRY_SKEW_MS = 30_000;
+
+/** Whether a token has expired, or expires within {@link EXPIRY_SKEW_MS}. */
+export function isTokenExpired(token: string, now = Date.now()): boolean {
+  const expMs = getTokenExpiry(token);
+  return expMs !== null && expMs - EXPIRY_SKEW_MS <= now;
 }
 
 /**
@@ -236,6 +281,13 @@ export async function apiFetch(
       console.error(`[apiFetch] ${init?.method ?? 'GET'} ${url} → ${res.status} ${res.statusText}`, body ?? '');
     }
     config.onError?.(err);
+    // A 401 to the browser's own token, once that token has expired, is the end of the session:
+    // the token goes, and the adapters are told, instead of every page showing its own error. A
+    // 401 to a token still valid (a wrong current password, a rule) is the caller's to handle.
+    // Server runtimes, with their own token source, keep their session to themselves.
+    if (res.status === 401 && token && !config.getToken && isTokenExpired(token)) {
+      expireSession();
+    }
     throw err;
   }
 

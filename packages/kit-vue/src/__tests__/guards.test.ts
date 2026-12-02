@@ -52,3 +52,43 @@ it('B4 publicGuard allows when unauthenticated', async () => {
   const { publicGuard } = buildGuards(s);
   expect(await publicGuard(to, from)).toBe(true);
 });
+
+describe('a service that does not answer (#23)', () => {
+  it('B7 authGuard stays put after a final 429, and the store says unavailable', async () => {
+    vi.mocked(kit.getToken).mockReturnValue('tok');
+    vi.mocked(kit.checkSession).mockRejectedValue({ status: 429, message: 'Rate limit exceeded' });
+    const s = createRhAuthStore(config);
+    await vi.waitFor(() => expect(s.initializing.value).toBe(false));
+    const { authGuard } = buildGuards(s);
+
+    expect(await authGuard(to, from)).toBe(false);
+    expect(s.unavailable.value).toMatchObject({ status: 429 });
+  });
+
+  it('B8 the store and the first guard share one session check', async () => {
+    signedIn();
+    const s = createRhAuthStore(config);
+    const { authGuard } = buildGuards(s);
+
+    expect(await authGuard(to, from)).toBe(true);
+    expect(kit.checkSession).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a session that expires on its own', () => {
+  it('B9 clears the user and marks sessionExpired', async () => {
+    let expire: () => void = () => {};
+    vi.mocked(kit.onSessionExpired).mockImplementation(listener => {
+      expire = listener;
+      return () => {};
+    });
+    signedIn();
+    const s = createRhAuthStore(config);
+    await vi.waitFor(() => expect(s.isAuthenticated.value).toBe(true));
+
+    expire();
+
+    expect(s.isAuthenticated.value).toBe(false);
+    expect(s.sessionExpired.value).toBe(true);
+  });
+});

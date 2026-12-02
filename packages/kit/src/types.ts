@@ -103,6 +103,34 @@ export interface AuthConfig {
    * it from the right ones. The default is correct for most deployments.
    */
   ownershipRole?: string;
+
+  /**
+   * Told when the session check waits before trying again, and when it stops waiting.
+   *
+   * `checkSession` retries a temporary failure — a `429`, a `5xx`, no response — up to four
+   * attempts, and a `429` waits what `Retry-After` says, up to a minute. Without a word the page
+   * stays blank for that long. The kit calls this with the wait before each pause, so a page can
+   * say "The service is busy. Trying again in N s.", and with `null` when the check succeeds or
+   * gives up.
+   *
+   * The adapters wire it into their own state (`retrying`); an application that passes one is
+   * called too.
+   */
+  onRetry?: (wait: RetryWait | null) => void;
+}
+
+/** A pause of the session check before its next attempt; see {@link AuthConfig.onRetry}. */
+export interface RetryWait {
+  /** The status that caused the wait: `429`, a `5xx`, or `0` for no response. */
+  status: number;
+  /** The attempt that just failed, from 1. */
+  attempt: number;
+  /** How many attempts there are in all. */
+  attempts: number;
+  /** How long the wait is, in seconds. */
+  seconds: number;
+  /** When the next attempt goes out, in milliseconds since the epoch, for a countdown. */
+  until: number;
 }
 
 /**

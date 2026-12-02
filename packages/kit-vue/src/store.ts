@@ -1,8 +1,10 @@
 import { computed, ref, type ComputedRef, type Ref } from 'vue';
 import * as kit from '@ulabase/kit';
 import type {
+  ApiError,
   AuthConfig,
   Invitation,
+  RetryWait,
   LoginMode,
   PendingInvitation,
   TeamMember,
@@ -28,6 +30,21 @@ export interface RhAuthStore {
   readonly hasMultipleTeams: ComputedRef<boolean>;
   /** `true` until the initial session check settles. */
   readonly initializing: Readonly<Ref<boolean>>;
+  /**
+   * The wait of the session check before its next attempt, after a 429, a 5xx or no response;
+   * `null` when it is not waiting. `until` is a timestamp, for "Trying again in N s" (#23).
+   */
+  readonly retrying: Readonly<Ref<RetryWait | null>>;
+  /**
+   * The failure the session check gave up on, when it was temporary (429, 5xx, no response);
+   * `null` otherwise. The token is kept: the user is signed in, the service did not answer.
+   */
+  readonly unavailable: Readonly<Ref<ApiError | null>>;
+  /**
+   * `true` after the session ended on its own while the user was signed in (the token expired).
+   * The plugin then goes to the sign-in page with `?error=session_expired`.
+   */
+  readonly sessionExpired: Readonly<Ref<boolean>>;
 
   checkSession(): Promise<UserInfo | null>;
   register(payload: {
@@ -107,10 +124,35 @@ export interface RhAuthStore {
  * Build the reactive store. Called once by {@link createRhAuth}; on creation it
  * kicks off a session check so a page reload restores the session.
  */
-export function createRhAuthStore(config: AuthConfig): RhAuthStore {
+/** A failure that says nothing about the session: rate limited, the service down, no response. */
+export function isTemporaryFailure(err: unknown): boolean {
+  const status = (err as { status?: number })?.status;
+  return status === 429 || status === 0 || (status ?? 0) >= 500;
+}
+
+export function createRhAuthStore(appConfig: AuthConfig): RhAuthStore {
   const user = ref<UserInfo | null>(null);
   const teams = ref<TeamMembership[]>([]);
   const initializing = ref(true);
+  const retrying = ref<RetryWait | null>(null);
+  const unavailable = ref<ApiError | null>(null);
+  const sessionExpired = ref(false);
+
+  // the session check's waits feed `retrying`, then the application's own callback if any
+  const config: AuthConfig = {
+    ...appConfig,
+    onRetry: wait => {
+      retrying.value = wait;
+      appConfig.onRetry?.(wait);
+    },
+  };
+
+  // the session ended on its own: the user goes, and `sessionExpired` says whether one was in
+  kit.onSessionExpired(() => {
+    if (user.value !== null) sessionExpired.value = true;
+    user.value = null;
+    teams.value = [];
+  });
 
   const isAuthenticated = computed(() => user.value !== null);
   const hasMultipleTeams = computed(() => teams.value.length > 1);
@@ -121,13 +163,33 @@ export function createRhAuthStore(config: AuthConfig): RhAuthStore {
     return ts;
   }
 
-  async function checkSession(): Promise<UserInfo | null> {
+  // One check at a time: the store's own check at creation and the first guard used to send two
+  // GET /users/me together, and under a rate limit both were refused and both counted (#23).
+  let inFlight: Promise<UserInfo | null> | null = null;
+
+  function checkSession(): Promise<UserInfo | null> {
+    if (!inFlight) {
+      inFlight = runCheckSession().finally(() => {
+        inFlight = null;
+      });
+    }
+    return inFlight;
+  }
+
+  async function runCheckSession(): Promise<UserInfo | null> {
     if (!kit.getToken()) {
       user.value = null;
       teams.value = [];
       return null;
     }
-    const u = await kit.checkSession(config);
+    let u: UserInfo | null;
+    try {
+      u = await kit.checkSession(config);
+      unavailable.value = null;
+    } catch (err) {
+      unavailable.value = isTemporaryFailure(err) ? (err as ApiError) : null;
+      throw err;
+    }
     user.value = u;
     if (u === null) {
       teams.value = [];
@@ -144,6 +206,7 @@ export function createRhAuthStore(config: AuthConfig): RhAuthStore {
   ): Promise<UserInfo> {
     const u = await kit.login(config, email, password, mode);
     user.value = u;
+    sessionExpired.value = false;
     teams.value = await kit.getTeams(config).catch(() => [] as TeamMembership[]);
     return u;
   }
@@ -196,6 +259,9 @@ export function createRhAuthStore(config: AuthConfig): RhAuthStore {
     isAuthenticated,
     hasMultipleTeams,
     initializing,
+    retrying,
+    unavailable,
+    sessionExpired,
 
     checkSession,
     register: (payload) => kit.register(config, payload),

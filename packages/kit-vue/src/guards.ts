@@ -1,3 +1,4 @@
+import { isTemporaryFailure } from './store.js';
 import type { NavigationGuard } from 'vue-router';
 import type { RhAuthStore } from './store.js';
 
@@ -33,8 +34,15 @@ export function buildGuards(store: RhAuthStore, options: GuardOptions = {}): RhG
 
   const authGuard: NavigationGuard = async () => {
     if (store.isAuthenticated.value) return true;
-    const user = await store.checkSession().catch(() => null);
-    return user !== null ? true : loginPath;
+    try {
+      const user = await store.checkSession();
+      return user !== null ? true : loginPath;
+    } catch (err) {
+      // a service that does not answer (429, 5xx, no response) says nothing about the session:
+      // the navigation waits, the user stays signed in, and `store.unavailable` lets the page say
+      // so (#23). Any other failure, such as the 451 of a consents gate, is no session.
+      return isTemporaryFailure(err) ? false : loginPath;
+    }
   };
 
   const publicGuard: NavigationGuard = async () => {

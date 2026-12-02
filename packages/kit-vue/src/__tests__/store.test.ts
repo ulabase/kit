@@ -54,7 +54,7 @@ describe('methods update state', () => {
     expect(s.user.value?._id).toBe('a@b.com');
     expect(s.teams.value).toHaveLength(2);
     expect(s.hasMultipleTeams.value).toBe(true);
-    expect(kit.login).toHaveBeenCalledWith(config, 'a@b.com', 'pw', 'bearer');
+    expect(kit.login).toHaveBeenCalledWith(expect.objectContaining(config), 'a@b.com', 'pw', 'bearer');
   });
 
   it('A4 logout clears user and teams', async () => {
@@ -74,7 +74,7 @@ describe('methods update state', () => {
     await vi.waitFor(() => expect(s.isAuthenticated.value).toBe(true));
     vi.mocked(kit.checkSession).mockClear();
     await s.switchTeam({ $oid: '2' });
-    expect(kit.switchTeam).toHaveBeenCalledWith(config, { $oid: '2' }, 'bearer');
+    expect(kit.switchTeam).toHaveBeenCalledWith(expect.objectContaining(config), { $oid: '2' }, 'bearer');
     expect(kit.checkSession).toHaveBeenCalledOnce();
   });
 

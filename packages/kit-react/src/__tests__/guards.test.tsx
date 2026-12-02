@@ -1,8 +1,8 @@
-import { render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as kit from '@ulabase/kit';
-import { AuthGuard, PublicGuard, RhAuthProvider } from '../index';
+import { AuthGuard, PublicGuard, RhAuthProvider, useAuth } from '../index';
 
 vi.mock('@ulabase/kit');
 
@@ -59,5 +59,57 @@ describe('PublicGuard', () => {
   it('renders children when unauthenticated', async () => {
     render(tree('/auth/login'));
     await waitFor(() => screen.getByText('LOGIN'));
+  });
+});
+
+function Where() {
+  const { search } = useLocation();
+  return <div>LOGIN{search}</div>;
+}
+
+function Status() {
+  const { unavailable } = useAuth();
+  return <div>{unavailable ? `UNAVAILABLE ${unavailable.status}` : 'AVAILABLE'}</div>;
+}
+
+function treeWithStatus(initial: string) {
+  return (
+    <RhAuthProvider config={config}>
+      <Status />
+      <MemoryRouter initialEntries={[initial]}>
+        <Routes>
+          <Route path="/app" element={<AuthGuard><div>PROTECTED</div></AuthGuard>} />
+          <Route path="/auth/login" element={<Where />} />
+        </Routes>
+      </MemoryRouter>
+    </RhAuthProvider>
+  );
+}
+
+describe('a service that does not answer (#23)', () => {
+  it('keeps the user off the sign-in page after a final 429, and says unavailable', async () => {
+    vi.mocked(kit.getToken).mockReturnValue('tok');
+    vi.mocked(kit.checkSession).mockRejectedValue({ status: 429, message: 'Rate limit exceeded' });
+    render(treeWithStatus('/app'));
+    await waitFor(() => screen.getByText('UNAVAILABLE 429'));
+    expect(screen.queryByText(/LOGIN/)).toBeNull();
+    expect(screen.queryByText('PROTECTED')).toBeNull();
+  });
+});
+
+describe('a session that expires on its own', () => {
+  it('goes to the sign-in page with error=session_expired', async () => {
+    let expire: () => void = () => {};
+    vi.mocked(kit.onSessionExpired).mockImplementation(listener => {
+      expire = listener;
+      return () => {};
+    });
+    signedIn();
+    render(treeWithStatus('/app'));
+    await waitFor(() => screen.getByText('PROTECTED'));
+
+    act(() => expire());
+
+    await waitFor(() => screen.getByText('LOGIN?error=session_expired'));
   });
 });

@@ -1,6 +1,6 @@
 export { createRhAuth } from './create.js';
 export type { RhAuth } from './create.js';
-export { createRhAuthStore } from './store.js';
+export { createRhAuthStore, isTemporaryFailure } from './store.js';
 export type { RhAuthStore } from './store.js';
 export { createRhPayments } from './create-payments.js';
 export type { RhPayments } from './create-payments.js';

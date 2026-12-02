@@ -21,9 +21,12 @@ export interface GuardProps {
  * ```
  */
 export function AuthGuard({ children, fallback = null }: GuardProps): ReactNode {
-  const { isAuthenticated, initializing } = useAuth();
+  const { isAuthenticated, initializing, unavailable, sessionExpired } = useAuth();
   if (initializing) return fallback;
-  if (!isAuthenticated) return <Navigate to="/auth/login" replace />;
+  // the service did not answer (429, 5xx, no response): the user is still signed in, so they
+  // stay here, and the page says so from `unavailable` (#23)
+  if (!isAuthenticated && unavailable) return fallback;
+  if (!isAuthenticated) return <Navigate to={sessionExpired ? '/auth/login?error=session_expired' : '/auth/login'} replace />;
   return children;
 }
 

@@ -92,3 +92,67 @@ describe('a session check that fails', () => {
     expect(await run(publicGuard)).toBe(true);
   });
 });
+
+describe('a service that does not answer (#23)', () => {
+  it('B7 authGuard keeps the user off the sign-in page after a final 429, and says unavailable', async () => {
+    vi.mocked(kit.getToken).mockReturnValue('tok');
+    vi.mocked(kit.checkSession).mockRejectedValue({ status: 429, message: 'Rate limit exceeded', retryAfter: 60 });
+    setup();
+    const nav = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    expect(await run(authGuard)).toBe(false);
+    expect(nav).not.toHaveBeenCalled();
+    const auth = TestBed.inject(RhAuthService);
+    expect(auth.unavailable()).toMatchObject({ status: 429 });
+    expect(auth.checking()).toBe(false);
+  });
+
+  it('B8 a later check that answers clears unavailable', async () => {
+    vi.mocked(kit.getToken).mockReturnValue('tok');
+    vi.mocked(kit.checkSession).mockRejectedValueOnce({ status: 503, message: 'down' });
+    setup();
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await run(authGuard);
+    expect(TestBed.inject(RhAuthService).unavailable()).toMatchObject({ status: 503 });
+
+    vi.mocked(kit.checkSession).mockResolvedValue(user);
+    vi.mocked(kit.getTeams).mockResolvedValue([]);
+    expect(await run(authGuard)).toBe(true);
+    expect(TestBed.inject(RhAuthService).unavailable()).toBeNull();
+  });
+});
+
+describe('a session that expires on its own', () => {
+  it('B9 clears the user and goes to the sign-in page with error=session_expired', async () => {
+    let expire: () => void = () => {};
+    vi.mocked(kit.onSessionExpired).mockImplementation(listener => {
+      expire = listener;
+      return () => {};
+    });
+    signedIn();
+    setup();
+    const auth = TestBed.inject(RhAuthService);
+    await firstValueFrom(auth.checkSession());
+    const nav = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    expire();
+
+    expect(auth.isAuthenticated()).toBe(false);
+    expect(nav).toHaveBeenCalledWith(['/auth/login'], { queryParams: { error: 'session_expired' } });
+  });
+
+  it('B10 does not navigate when nobody was signed in (a public page with an old token)', async () => {
+    let expire: () => void = () => {};
+    vi.mocked(kit.onSessionExpired).mockImplementation(listener => {
+      expire = listener;
+      return () => {};
+    });
+    setup();
+    TestBed.inject(RhAuthService);
+    const nav = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    expire();
+
+    expect(nav).not.toHaveBeenCalled();
+  });
+});

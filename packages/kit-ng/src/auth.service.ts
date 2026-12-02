@@ -1,8 +1,15 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, catchError, from, map, of, switchMap, tap, throwError } from 'rxjs';
-import type { UserInfo, TeamMembership, TeamMember, PendingInvitation, AuthConfig, LoginMode, StreamEvent, StreamOptions } from '@ulabase/kit';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
+import { Observable, catchError, finalize, from, map, of, switchMap, tap, throwError } from 'rxjs';
+import type { UserInfo, TeamMembership, TeamMember, PendingInvitation, AuthConfig, LoginMode, StreamEvent, StreamOptions, ApiError } from '@ulabase/kit';
 import * as kit from '@ulabase/kit';
-import { RH_AUTH_CONFIG } from './tokens.js';
+import { RH_AUTH_CONFIG, RH_RETRY } from './tokens.js';
+
+/** A failure that says nothing about the session: rate limited, the service down, no response. */
+export function isTemporaryFailure(err: unknown): boolean {
+  const status = (err as { status?: number })?.status;
+  return status === 429 || status === 0 || (status ?? 0) >= 500;
+}
 
 @Injectable({ providedIn: 'root' })
 export class RhAuthService {
@@ -15,6 +22,39 @@ export class RhAuthService {
   readonly teams = this._teams.asReadonly();
   readonly isAuthenticated = computed(() => this._user() !== null);
   readonly hasMultipleTeams = computed(() => this._teams().length > 1);
+
+  /**
+   * The wait of the session check before its next attempt, after a 429, a 5xx or no response;
+   * `null` when it is not waiting. `until` is a timestamp, for "Trying again in N s".
+   */
+  readonly retrying = inject(RH_RETRY).asReadonly();
+
+  private readonly _checking = signal(false);
+  /** True while {@link checkSession} runs: a page can show a quiet loading line. */
+  readonly checking = this._checking.asReadonly();
+
+  private readonly _unavailable = signal<ApiError | null>(null);
+  /**
+   * The last failure of the session check when it gave up on a temporary failure (429, 5xx, no
+   * response); `null` otherwise. The token is kept: the user is still signed in, the service did
+   * not answer. A page shows "try again" instead of the sign-in page.
+   */
+  readonly unavailable = this._unavailable.asReadonly();
+
+  private readonly router = inject(Router, { optional: true });
+
+  constructor() {
+    // The session ended on its own (the token expired, found on a request or when the tab woke
+    // up): the user goes, and a page that was showing their data goes to the sign-in page, which
+    // reads ?error=session_expired. A session that was never restored has nothing to leave.
+    const stop = kit.onSessionExpired(() => {
+      const wasSignedIn = this.isAuthenticated();
+      this._user.set(null);
+      this._teams.set([]);
+      if (wasSignedIn) void this.router?.navigate(['/auth/login'], { queryParams: { error: 'session_expired' } });
+    });
+    inject(DestroyRef).onDestroy(() => stop?.());
+  }
 
   /**
    * Check the current session state.
@@ -30,7 +70,13 @@ export class RhAuthService {
       return of(null);
     }
 
+    this._checking.set(true);
     return from(kit.checkSession(this.config)).pipe(
+      tap({
+        next: () => this._unavailable.set(null),
+        error: err => this._unavailable.set(isTemporaryFailure(err) ? (err as ApiError) : null),
+      }),
+      finalize(() => this._checking.set(false)),
       tap(u => {
         this._user.set(u);
         if (!u) {

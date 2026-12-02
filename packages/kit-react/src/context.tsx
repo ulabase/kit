@@ -10,8 +10,10 @@ import {
 } from 'react';
 import * as kit from '@ulabase/kit';
 import type {
+  ApiError,
   AuthConfig,
   Invitation,
+  RetryWait,
   LoginMode,
   PendingInvitation,
   TeamMember,
@@ -43,6 +45,23 @@ export interface RhAuth {
    * unauthenticated content.
    */
   initializing: boolean;
+  /**
+   * The wait of the session check before its next attempt, after a 429, a 5xx or no response;
+   * `null` when it is not waiting. `until` is a timestamp, for "Trying again in N s" (#23).
+   */
+  retrying: RetryWait | null;
+  /**
+   * The failure the session check gave up on, when it was temporary (429, 5xx, no response);
+   * `null` otherwise. The token is kept: the user is signed in, the service did not answer.
+   * {@link AuthGuard} stays on the page instead of going to the sign-in page.
+   */
+  unavailable: ApiError | null;
+  /**
+   * `true` after the session ended on its own while the user was signed in (the token expired,
+   * found on a request or when the tab woke up). {@link AuthGuard} then sends to
+   * `/auth/login?error=session_expired`. Back to `false` on the next sign-in.
+   */
+  sessionExpired: boolean;
 
   // ── Methods ────────────────────────────────────────────────────────────────
   checkSession(): Promise<UserInfo | null>;
@@ -118,6 +137,12 @@ export interface RhAuth {
   clearSession(): void;
 }
 
+/** A failure that says nothing about the session: rate limited, the service down, no response. */
+export function isTemporaryFailure(err: unknown): boolean {
+  const status = (err as { status?: number })?.status;
+  return status === 429 || status === 0 || (status ?? 0) >= 500;
+}
+
 const RhAuthContext = createContext<RhAuth | null>(null);
 
 export interface RhAuthProviderProps {
@@ -141,11 +166,21 @@ export function RhAuthProvider({ config, children }: RhAuthProviderProps): React
   const [user, setUser] = useState<UserInfo | null>(null);
   const [teams, setTeams] = useState<TeamMembership[]>([]);
   const [initializing, setInitializing] = useState(true);
+  const [retrying, setRetrying] = useState<RetryWait | null>(null);
+  const [unavailable, setUnavailable] = useState<ApiError | null>(null);
+  const [sessionExpired, setSessionExpired] = useState(false);
 
   // Keep the latest config in a ref so the memoised methods stay stable even if
-  // the caller passes a fresh config object on every render.
+  // the caller passes a fresh config object on every render. Its onRetry feeds `retrying`, then
+  // the application's own callback if it passed one.
   const configRef = useRef(config);
-  configRef.current = config;
+  configRef.current = {
+    ...config,
+    onRetry: wait => {
+      setRetrying(wait);
+      config.onRetry?.(wait);
+    },
+  };
 
   // Same reason, for the methods that need the signed-in user's id: reading it
   // from a ref keeps them out of the dependency arrays, so their identity does
@@ -166,7 +201,14 @@ export function RhAuthProvider({ config, children }: RhAuthProviderProps): React
       setTeams([]);
       return null;
     }
-    const u = await kit.checkSession(configRef.current);
+    let u: UserInfo | null;
+    try {
+      u = await kit.checkSession(configRef.current);
+      setUnavailable(null);
+    } catch (err) {
+      setUnavailable(isTemporaryFailure(err) ? (err as ApiError) : null);
+      throw err;
+    }
     setUser(u);
     if (u === null) {
       setTeams([]);
@@ -182,6 +224,7 @@ export function RhAuthProvider({ config, children }: RhAuthProviderProps): React
     async (email: string, password: string, mode: LoginMode = 'bearer'): Promise<UserInfo> => {
       const u = await kit.login(configRef.current, email, password, mode);
       setUser(u);
+      setSessionExpired(false);
       // login also loads teams in the same round trip.
       const ts = await kit.getTeams(configRef.current).catch(() => [] as TeamMembership[]);
       setTeams(ts);
@@ -332,6 +375,18 @@ export function RhAuthProvider({ config, children }: RhAuthProviderProps): React
   );
   const deleteTeam = useCallback(() => kit.deleteTeam(configRef.current), []);
 
+  // The session ended on its own: the user goes, and if they were signed in the guard sends them
+  // to the sign-in page with error=session_expired.
+  useEffect(
+    () =>
+      kit.onSessionExpired(() => {
+        if (userRef.current !== null) setSessionExpired(true);
+        setUser(null);
+        setTeams([]);
+      }),
+    []
+  );
+
   // Restore the session once on mount.
   useEffect(() => {
     let cancelled = false;
@@ -352,6 +407,9 @@ export function RhAuthProvider({ config, children }: RhAuthProviderProps): React
       isAuthenticated: user !== null,
       hasMultipleTeams: teams.length > 1,
       initializing,
+      retrying,
+      unavailable,
+      sessionExpired,
       checkSession,
       register,
       verify,
@@ -387,6 +445,9 @@ export function RhAuthProvider({ config, children }: RhAuthProviderProps): React
       user,
       teams,
       initializing,
+      retrying,
+      unavailable,
+      sessionExpired,
       checkSession,
       register,
       verify,
