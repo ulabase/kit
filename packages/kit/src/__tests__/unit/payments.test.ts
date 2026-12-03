@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createCheckoutSession,
+  getInvoices,
   getSubscription,
   grantLicense,
   openBillingPortal,
+  syncSubscription,
   waitForSubscription,
   WaitTimeoutError,
 } from '../../index';
@@ -102,6 +104,65 @@ describe('openBillingPortal', () => {
     await openBillingPortal(config);
     await openBillingPortal(config, 'it');
     expect(bodies).toEqual([undefined, JSON.stringify({ locale: 'it' })]);
+  });
+});
+
+describe('openBillingPortal, a page of the portal opened directly', () => {
+  it('sends the interval, alone or with the seats, and a flow, each only when given', async () => {
+    const bodies: unknown[] = [];
+    const config: AuthConfig = {
+      apiBaseUrl,
+      transport: async (_url, init) => {
+        bodies.push((init as RequestInit).body);
+        return new Response(JSON.stringify({ url: 'https://billing.stripe.com/x' }), { status: 201 });
+      },
+    };
+    await openBillingPortal(config, { interval: 'year' });
+    await openBillingPortal(config, { seats: 4, interval: 'month' });
+    await openBillingPortal(config, { flow: 'payment_method_update' });
+    expect(bodies).toEqual([
+      JSON.stringify({ interval: 'year' }),
+      JSON.stringify({ seats: 4, interval: 'month' }),
+      JSON.stringify({ flow: 'payment_method_update' }),
+    ]);
+  });
+});
+
+describe('syncSubscription', () => {
+  it('asks the service to read Stripe now, with a POST, and answers the subscription', async () => {
+    const calls: Array<[string, string | undefined]> = [];
+    const config: AuthConfig = {
+      apiBaseUrl,
+      transport: async (url, init) => {
+        calls.push([String(url), (init as RequestInit).method]);
+        return new Response(JSON.stringify(subscription({ plan: 'pro', active: true, interval: 'year' })), { status: 200 });
+      },
+    };
+    const sub = await syncSubscription(config);
+    expect(calls).toEqual([[`${apiBaseUrl}/stripe/subscription`, 'POST']]);
+    expect(sub.interval).toBe('year');
+  });
+
+  it('rejects when Stripe cannot be read', async () => {
+    const config: AuthConfig = { apiBaseUrl, transport: async () => new Response(null, { status: 502 }) };
+    await expect(syncSubscription(config)).rejects.toMatchObject({ status: 502 });
+  });
+});
+
+describe('getInvoices', () => {
+  it('reads the invoices of the team, with the limit only when given', async () => {
+    const urls: string[] = [];
+    const invoice = { id: 'in_1', number: 'A-1', created: { $date: 1 }, status: 'paid', total: 610, currency: 'eur', url: 'https://i', pdf: 'https://p' };
+    const config: AuthConfig = {
+      apiBaseUrl,
+      transport: async url => {
+        urls.push(String(url));
+        return new Response(JSON.stringify([invoice]), { status: 200 });
+      },
+    };
+    expect(await getInvoices(config)).toEqual([invoice]);
+    await getInvoices(config, 3);
+    expect(urls).toEqual([`${apiBaseUrl}/stripe/portal/invoices`, `${apiBaseUrl}/stripe/portal/invoices?limit=3`]);
   });
 });
 

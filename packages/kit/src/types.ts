@@ -279,6 +279,22 @@ export interface Plan {
  * `plan` is `''` for a team with no subscription at all, not `null` — the
  * server always includes the field.
  */
+/** An invoice of the team, as `GET /stripe/portal/invoices` lists it. */
+export interface Invoice {
+  id: string;
+  number: string | null;
+  created: { $date: number } | null;
+  /** `open`, `paid`, `uncollectible` or `void`: drafts are not listed. */
+  status: string;
+  /** In the currency's minor unit, taxes included — pass to {@link formatPrice}. */
+  total: number | null;
+  currency: string | null;
+  /** Stripe's page of the invoice. */
+  url: string | null;
+  /** The PDF. */
+  pdf: string | null;
+}
+
 export interface Subscription {
   plan: string;
   active: boolean;
@@ -286,6 +302,8 @@ export interface Subscription {
   licensed: boolean;
   cancel_at_period_end: boolean;
   status?: string;
+  /** Billed by the month or by the year; absent without a subscription. Needs RESTHeart 9.22.0. */
+  interval?: 'month' | 'year';
   trial_end?: { $date: number };
   current_period_end?: { $date: number };
   seats: {

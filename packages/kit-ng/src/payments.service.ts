@@ -12,6 +12,7 @@ import type {
   CatalogQuery,
   CheckoutOptions,
   PortalOptions,
+  Invoice,
 } from '@ulabase/kit';
 import * as kit from '@ulabase/kit';
 import { RH_AUTH_CONFIG } from './tokens.js';
@@ -93,6 +94,15 @@ export class RhPaymentsService {
     );
   }
 
+  /**
+   * Reads the team's subscription from Stripe now and keeps it: back from Checkout or the
+   * Portal, without waiting for the webhook. Requires `canManageBilling`; an error leaves the
+   * subscription as it was.
+   */
+  syncSubscription(): Observable<Subscription> {
+    return from(kit.syncSubscription(this.config)).pipe(tap(sub => this._subscription.set(sub)));
+  }
+
   /** The service's subscription plan catalog. No session required. */
   getPlans(): Observable<{ default_plan: string; plans: Plan[] }> {
     return from(kit.getPlans(this.config));
@@ -111,6 +121,11 @@ export class RhPaymentsService {
   /** Open the Stripe Customer Portal for self-service plan changes. */
   openBillingPortal(localeOrOptions?: string | PortalOptions): Observable<{ url: string }> {
     return from(kit.openBillingPortal(this.config, localeOrOptions));
+  }
+
+  /** The team's invoices, newest first, each with the links to Stripe's page and PDF. Requires `canManageBilling`. */
+  getInvoices(limit?: number): Observable<Invoice[]> {
+    return from(kit.getInvoices(this.config, limit));
   }
 
   /** The team's seat licences. Requires `canManageBilling`. */

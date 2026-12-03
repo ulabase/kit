@@ -1,5 +1,5 @@
 export type { AuthConfig, UserInfo, LoginMode, TeamMembership, TeamMember, Invitation, PendingInvitation, ApiError, RetryWait } from './types.js';
-export type { Plan, PlanPrice, Subscription, Licenses, GrantLicenseResult, CatalogItem, Order, OrderStatus, OrderLineItem } from './types.js';
+export type { Plan, PlanPrice, Subscription, Invoice, Licenses, GrantLicenseResult, CatalogItem, Order, OrderStatus, OrderLineItem } from './types.js';
 export { isValidApiBaseUrl, setToken, getToken, clearToken, getTokenExpiry, getTokenClaims, apiFetch, onSessionExpired, expireSession, isTokenExpired } from './client.js';
 export { stream } from './stream.js';
 export type { StreamEvent, StreamHandlers, StreamOptions } from './stream.js';
@@ -9,7 +9,7 @@ export { getTeams, switchTeam, listTeamMembers, removeMember, updateMemberRole, 
 export { forgotPassword, resetPassword } from './password.js';
 export { updateProfile, updateUser, changePassword } from './profile.js';
 export { acceptConsents } from './consents.js';
-export { getPlans, getSubscription, createCheckoutSession, openBillingPortal, getLicenses, grantLicense, revokeLicense, waitForSubscription, WaitTimeoutError } from './payments.js';
+export { getPlans, getSubscription, syncSubscription, createCheckoutSession, openBillingPortal, getInvoices, getLicenses, grantLicense, revokeLicense, waitForSubscription, WaitTimeoutError } from './payments.js';
 export type { WaitOptions, CheckoutOptions, PortalOptions } from './payments.js';
 export { getCatalog, getCatalogItem, createOrder, getOrder, waitForOrder, readOrderRef, clearOrderRef } from './orders.js';
 export type { OrderRef, CatalogQuery, OrderItem, CreateOrderOptions } from './orders.js';

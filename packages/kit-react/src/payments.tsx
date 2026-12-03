@@ -21,6 +21,7 @@ import type {
   WaitOptions,
   CheckoutOptions,
   PortalOptions,
+  Invoice,
 } from '@ulabase/kit';
 import { useAuth } from './context.js';
 
@@ -54,6 +55,8 @@ export interface RhPayments {
   // ── Methods ───────────────────────────────────────────────────────────
   /** Reload the team's subscription. */
   loadSubscription(): Promise<Subscription | null>;
+  /** Reads the subscription from Stripe now and keeps it: back from Checkout or the Portal. Requires `canManageBilling`. */
+  syncSubscription(): Promise<Subscription>;
   /** The service's subscription plan catalog. No session required. */
   getPlans(): Promise<{ default_plan: string; plans: Plan[] }>;
   /**
@@ -66,6 +69,8 @@ export interface RhPayments {
   /** Open the Stripe Customer Portal for self-service plan changes. */
   openBillingPortal(localeOrOptions?: string | PortalOptions): Promise<{ url: string }>;
   /** The team's seat licences. Requires `canManageBilling`. */
+  /** The team's invoices, newest first. Requires `canManageBilling`. */
+  getInvoices(limit?: number): Promise<Invoice[]>;
   getLicenses(): Promise<Licenses>;
   /**
    * Grant a seat licence. Returns `'granted'` or `'already-licensed'`.
@@ -170,6 +175,12 @@ export function RhPaymentsProvider({ config, children }: RhPaymentsProviderProps
     }
   }, []);
 
+  const syncSubscription = useCallback(async (): Promise<Subscription> => {
+    const sub = await kit.syncSubscription(configRef.current);
+    setSubscription(sub);
+    return sub;
+  }, []);
+
   // The team the subscription belongs to: null when signed out, '' for a
   // signed-in user with no team. The effect below depends on this string
   // rather than on `auth.user` itself — both `updateProfile` and
@@ -201,6 +212,10 @@ export function RhPaymentsProvider({ config, children }: RhPaymentsProviderProps
   );
   const openBillingPortal = useCallback(
     (localeOrOptions?: string | PortalOptions) => kit.openBillingPortal(configRef.current, localeOrOptions),
+    []
+  );
+  const getInvoices = useCallback(
+    (limit?: number) => kit.getInvoices(configRef.current, limit),
     []
   );
   const getLicenses = useCallback(
@@ -262,9 +277,11 @@ export function RhPaymentsProvider({ config, children }: RhPaymentsProviderProps
       canManageBilling,
       seatsAvailable,
       loadSubscription,
+      syncSubscription,
       getPlans,
       createCheckoutSession,
       openBillingPortal,
+      getInvoices,
       getLicenses,
       grantLicense,
       revokeLicense,
@@ -282,9 +299,11 @@ export function RhPaymentsProvider({ config, children }: RhPaymentsProviderProps
       canManageBilling,
       seatsAvailable,
       loadSubscription,
+      syncSubscription,
       getPlans,
       createCheckoutSession,
       openBillingPortal,
+      getInvoices,
       getLicenses,
       grantLicense,
       revokeLicense,

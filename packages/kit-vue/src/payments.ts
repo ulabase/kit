@@ -13,6 +13,7 @@ import type {
   CatalogQuery,
   CheckoutOptions,
   PortalOptions,
+  Invoice,
 } from '@ulabase/kit';
 
 /**
@@ -44,6 +45,8 @@ export interface RhPaymentsStore {
 
   /** Reload the team's subscription. */
   loadSubscription(): Promise<Subscription | null>;
+  /** Reads the subscription from Stripe now and keeps it: back from Checkout or the Portal. Requires `canManageBilling`. */
+  syncSubscription(): Promise<Subscription>;
   /** The service's subscription plan catalog. No session required. */
   getPlans(): Promise<{ default_plan: string; plans: Plan[] }>;
   /**
@@ -56,6 +59,8 @@ export interface RhPaymentsStore {
   /** Open the Stripe Customer Portal for self-service plan changes. */
   openBillingPortal(localeOrOptions?: string | PortalOptions): Promise<{ url: string }>;
   /** The team's seat licences. Requires `canManageBilling`. */
+  /** The team's invoices, newest first. Requires `canManageBilling`. */
+  getInvoices(limit?: number): Promise<Invoice[]>;
   getLicenses(): Promise<Licenses>;
   /**
    * Grant a seat licence. Returns `'granted'` or `'already-licensed'`.
@@ -139,6 +144,12 @@ export function createRhPaymentsStore(
     }
   }
 
+  async function syncSubscription(): Promise<Subscription> {
+    const sub = await kit.syncSubscription(config);
+    subscription.value = sub;
+    return sub;
+  }
+
   // The team the subscription belongs to: null when signed out, '' for a
   // signed-in user with no team. The watcher below tracks this rather than the
   // user ref itself — both `updateProfile` and `acceptConsents` re-run
@@ -167,10 +178,12 @@ export function createRhPaymentsStore(
     seatsAvailable,
 
     loadSubscription,
+    syncSubscription,
     getPlans: () => kit.getPlans(config),
     createCheckoutSession: (plan, interval, localeOrOptions) => kit.createCheckoutSession(config, plan, interval, localeOrOptions),
 
     openBillingPortal: (localeOrOptions) => kit.openBillingPortal(config, localeOrOptions),
+    getInvoices: (limit) => kit.getInvoices(config, limit),
     getLicenses: () => kit.getLicenses(config),
     grantLicense: (userId) => kit.grantLicense(config, userId),
     revokeLicense: (userId) => kit.revokeLicense(config, userId),

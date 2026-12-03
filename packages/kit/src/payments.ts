@@ -1,4 +1,4 @@
-import type { AuthConfig, GrantLicenseResult, Licenses, Plan, Subscription } from './types.js';
+import type { AuthConfig, GrantLicenseResult, Invoice, Licenses, Plan, Subscription } from './types.js';
 import { apiFetch } from './client.js';
 
 /**
@@ -46,6 +46,18 @@ export async function getPlans(config: AuthConfig): Promise<{ default_plan: stri
  */
 export async function getSubscription(config: AuthConfig): Promise<Subscription> {
   const res = await apiFetch(config, '/stripe/subscription');
+  return res.json() as Promise<Subscription>;
+}
+
+/**
+ * Reads the team's subscription from Stripe now, stores it, and answers it: for the moment the
+ * customer comes back from Checkout or from the Portal, before the webhook has arrived. Requires
+ * `canManageBilling`; rejects with `status: 502` when Stripe cannot be read. Needs RESTHeart
+ * 9.22.0. Everywhere else use {@link getSubscription}: the service keeps the state up to date
+ * from Stripe's events, and reads a stale one again by itself.
+ */
+export async function syncSubscription(config: AuthConfig): Promise<Subscription> {
+  const res = await apiFetch(config, '/stripe/subscription', { method: 'POST' });
   return res.json() as Promise<Subscription>;
 }
 
@@ -122,6 +134,8 @@ export async function openBillingPortal(config: AuthConfig, localeOrOptions?: st
   const body: Record<string, unknown> = {};
   if (options.locale) body['locale'] = options.locale;
   if (options.seats !== undefined) body['seats'] = options.seats;
+  if (options.interval) body['interval'] = options.interval;
+  if (options.flow) body['flow'] = options.flow;
   const res = await apiFetch(
     config,
     '/stripe/portal',
@@ -136,6 +150,29 @@ export interface PortalOptions {
   locale?: string;
   /** For a per-seat plan, the seats to confirm on Stripe's page. Needs RESTHeart 9.21.0. */
   seats?: number;
+  /**
+   * The billing interval to change to, confirmed on Stripe's page with the amount; alone or with
+   * `seats`. The service answers 400 when the subscription is already billed that way, 409 when
+   * the plan has no price for it. Needs RESTHeart 9.22.0.
+   */
+  interval?: 'month' | 'year';
+  /**
+   * The page of the Portal to open directly, instead of its home: the card, the change of the
+   * subscription, or its cancellation. Not with `seats` or `interval`. Needs RESTHeart 9.22.0.
+   */
+  flow?: 'payment_method_update' | 'subscription_update' | 'subscription_cancel';
+}
+
+/**
+ * The invoices of the caller's team, newest first, each with the links to Stripe's page and PDF:
+ * what a billing page lists, since the Portal has no page for the invoices alone. Requires
+ * `canManageBilling`. A team that never went to Stripe has none. Needs RESTHeart 9.22.0.
+ *
+ * @param limit how many, 12 by default and at most 100
+ */
+export async function getInvoices(config: AuthConfig, limit?: number): Promise<Invoice[]> {
+  const res = await apiFetch(config, limit === undefined ? '/stripe/portal/invoices' : `/stripe/portal/invoices?limit=${limit}`);
+  return res.json() as Promise<Invoice[]>;
 }
 
 // ── Seat licences ────────────────────────────────────────────────────────────
