@@ -207,7 +207,10 @@ export async function apiFetch(
 
   const url = `${config.apiBaseUrl}${path}`;
   const headers = new Headers(init?.headers);
-  if (init?.body && !headers.has('Content-Type')) {
+  // JSON only for a text body. A FormData, Blob or URLSearchParams body carries its own type, which
+  // fetch writes itself (for a multipart upload with the boundary): forcing JSON on it made the
+  // service refuse the upload.
+  if (typeof init?.body === 'string' && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
   // Suppress RESTHeart's WWW-Authenticate challenge on 401 responses —

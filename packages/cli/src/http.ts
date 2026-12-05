@@ -24,7 +24,8 @@ export async function request(
 ): Promise<Response> {
   const { token, ...rest } = init;
   const headers = new Headers(rest.headers);
-  if (rest.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  // JSON only for a text body: a FormData or a Blob carries its own type, which fetch writes.
+  if (typeof rest.body === 'string' && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   // Without this RESTHeart answers a 401 with a `WWW-Authenticate` challenge.
   // Harmless in Node, but the header costs nothing and keeps the two clients
   // behaving identically.

@@ -158,3 +158,44 @@ describe('getTokenClaims', () => {
     expect(getTokenClaims()).toBeNull();
   });
 });
+
+describe('Content-Type', () => {
+  /** The headers of the one request a config's transport received. */
+  function sent(): { config: AuthConfig; headers: () => Headers } {
+    let headers = new Headers();
+    const config: AuthConfig = {
+      apiBaseUrl,
+      transport: async (_url, init) => {
+        headers = new Headers(init?.headers);
+        return new Response('{}', { status: 200 });
+      },
+    };
+    return { config, headers: () => headers };
+  }
+
+  it('T1 sets JSON for a text body', async () => {
+    const { config, headers } = sent();
+    await apiFetch(config, '/coll', { method: 'POST', body: JSON.stringify({ a: 1 }) });
+    expect(headers().get('Content-Type')).toBe('application/json');
+  });
+
+  it('T2 leaves a FormData body to fetch, which writes multipart with its boundary', async () => {
+    const { config, headers } = sent();
+    const form = new FormData();
+    form.append('file', new Blob(['x'], { type: 'text/plain' }), 'x.txt');
+    await apiFetch(config, '/bucket.files/id', { method: 'PUT', body: form });
+    expect(headers().get('Content-Type')).toBeNull();
+  });
+
+  it('T3 leaves a Blob body to fetch too', async () => {
+    const { config, headers } = sent();
+    await apiFetch(config, '/bin', { method: 'PUT', body: new Blob(['x'], { type: 'image/png' }) });
+    expect(headers().get('Content-Type')).toBeNull();
+  });
+
+  it('T4 keeps a type the caller set', async () => {
+    const { config, headers } = sent();
+    await apiFetch(config, '/coll', { method: 'POST', body: 'a,b', headers: { 'Content-Type': 'text/csv' } });
+    expect(headers().get('Content-Type')).toBe('text/csv');
+  });
+});
