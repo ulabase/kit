@@ -19,8 +19,8 @@ function setup() {
 }
 
 /** Run a guard in an injection context and normalise its boolean/observable result. */
-async function run(guard: CanActivateFn): Promise<boolean> {
-  const result = TestBed.runInInjectionContext(() => guard({} as never, {} as never));
+async function run(guard: CanActivateFn, url = '/app'): Promise<boolean> {
+  const result = TestBed.runInInjectionContext(() => guard({} as never, { url } as never));
   return isObservable(result) ? firstValueFrom(result as Observable<boolean>) : (result as boolean);
 }
 
@@ -43,6 +43,14 @@ describe('authGuard', () => {
     const nav = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     expect(await run(authGuard)).toBe(false);
     expect(nav).toHaveBeenCalledWith(['/auth/login']);
+  });
+
+  it('B1b remembers the address it turned away, before navigating to the login', async () => {
+    setup();
+    const nav = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await run(authGuard, '/p/web/issues/12');
+    expect(kit.rememberReturnUrl).toHaveBeenCalledWith('/p/web/issues/12');
+    expect(vi.mocked(kit.rememberReturnUrl).mock.invocationCallOrder[0]).toBeLessThan(nav.mock.invocationCallOrder[0]);
   });
 
   it('B2 allows when already authenticated', async () => {

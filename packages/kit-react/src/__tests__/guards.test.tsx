@@ -41,6 +41,12 @@ describe('AuthGuard', () => {
     expect(screen.queryByText('PROTECTED')).toBeNull();
   });
 
+  it('remembers the address it turned away', async () => {
+    render(tree('/app'));
+    await waitFor(() => screen.getByText('LOGIN'));
+    expect(kit.rememberReturnUrl).toHaveBeenCalledWith('/app');
+  });
+
   it('renders children when authenticated', async () => {
     signedIn();
     render(tree('/app'));

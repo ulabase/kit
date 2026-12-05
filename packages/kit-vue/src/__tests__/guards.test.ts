@@ -28,6 +28,7 @@ it('B1 authGuard redirects to /auth/login when unauthenticated', async () => {
   await vi.waitFor(() => expect(s.initializing.value).toBe(false));
   const { authGuard } = buildGuards(s);
   expect(await authGuard(to, from)).toBe('/auth/login');
+  expect(kit.rememberReturnUrl).toHaveBeenCalledWith('/app');
 });
 
 it('B2 authGuard allows when authenticated', async () => {

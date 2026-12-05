@@ -50,6 +50,15 @@ describe('guards', () => {
     expect(res.headers.get('location')).toContain('/auth/login');
   });
 
+  it('puts the address it turned away in the login URL, as returnUrl', async () => {
+    const res = await rhAuthMiddleware(config, { isProtected: (p) => p.startsWith('/app') })(
+      request('/app/issues/12?tab=time')
+    );
+    const location = new URL(res.headers.get('location')!);
+    expect(location.pathname).toBe('/auth/login');
+    expect(location.searchParams.get('returnUrl')).toBe('/app/issues/12?tab=time');
+  });
+
   it('lets an authenticated request through on a protected path', async () => {
     const res = await rhAuthMiddleware(config, { isProtected: (p) => p.startsWith('/app') })(
       request('/app', makeJwt(10, 900))

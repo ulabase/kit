@@ -125,6 +125,22 @@ const routes = [
 ];
 ```
 
+### Back to the page after the sign-in
+
+When `authGuard` turns a navigation away, it remembers the address (in `sessionStorage`, so it
+survives the round trip to an OAuth provider in the same tab). `takeReturnUrl()` gives it back
+once, or `null`; only a path of the app is ever kept:
+
+```ts
+import { takeReturnUrl } from '@ulabase/kit-vue';
+
+await auth.login(email, password);
+await router.push(takeReturnUrl() ?? '/');
+```
+
+After the return from an OAuth provider, call it once the router is ready
+(`await router.isReady()`) and `router.replace()` to the address.
+
 ## `usePayments`
 
 Payments are a second plugin, because a subscription is not a session. They need the `stripe`

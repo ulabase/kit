@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import type { AuthConfig } from '@ulabase/kit';
-import { getTokenExpiry } from '@ulabase/kit';
+import { getTokenExpiry, RETURN_URL_PARAM } from '@ulabase/kit';
 import { resolveCookieOptions, cookieMaxAge, type SessionCookieOptions } from './cookies.js';
 
 export interface RhMiddlewareOptions {
@@ -111,6 +111,10 @@ export function rhAuthMiddleware(config: AuthConfig, options: RhMiddlewareOption
     if (isProtected(pathname) && !authenticated) {
       const url = req.nextUrl.clone();
       url.pathname = loginPath;
+      // no storage on the server: the address goes in the login URL, where `takeReturnUrl()`
+      // finds it after the sign-in
+      url.search = '';
+      url.searchParams.set(RETURN_URL_PARAM, pathname + req.nextUrl.search);
       return NextResponse.redirect(url);
     }
     if (isPublicOnly(pathname) && authenticated) {

@@ -152,6 +152,20 @@ import { AuthGuard, PublicGuard } from '@ulabase/kit-react';
 
 `AuthGuard` redirects to `/auth/login` when unauthenticated; `PublicGuard` redirects to `/` when already authenticated. While the initial session check runs, both render their `fallback` prop (default `null`) instead of redirecting, so a reload doesn't flash the wrong screen.
 
+When `AuthGuard` redirects, it remembers the address (in `sessionStorage`, so it survives the
+round trip to an OAuth provider in the same tab). After the sign-in, `takeReturnUrl()` gives it
+back once, or `null`; only a path of the app is ever kept:
+
+```tsx
+import { takeReturnUrl } from '@ulabase/kit-react';
+
+await auth.login(email, password);
+navigate(takeReturnUrl() ?? '/', { replace: true });
+```
+
+The Next.js middleware has no storage: it puts the address in the login URL as `?returnUrl=`,
+and `takeReturnUrl()` reads it from there.
+
 ## `usePayments`
 
 Payments have their own provider and hook, because a subscription is not a session. They need

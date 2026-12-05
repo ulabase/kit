@@ -179,6 +179,29 @@ export const routes: Routes = [
 
 `authGuard` checks the in-memory token first — no HTTP call if the user is already authenticated in the current session.
 
+### Back to the page after the sign-in
+
+When `authGuard` turns a navigation away, it remembers the address (in `sessionStorage`, so it
+survives the round trip to an OAuth provider in the same tab). `takeReturnUrl()` gives it back
+once, or `null`; only a path of the app is ever kept. Use it at the two ends of a sign-in:
+
+```typescript
+import { takeReturnUrl } from '@ulabase/kit-ng';
+
+// the login form
+this.auth.login(email, password).subscribe({
+  next: () => this.router.navigateByUrl(takeReturnUrl() ?? '/'),
+});
+
+// the return from an OAuth provider, with the token in the URL fragment: after the router's
+// first navigation, which would otherwise replace this one
+const returnTo = takeReturnUrl();
+if (returnTo) {
+  router.events.pipe(filter(e => e instanceof NavigationEnd), take(1))
+    .subscribe(() => router.navigateByUrl(returnTo, { replaceUrl: true }));
+}
+```
+
 ## `RhPaymentsService`
 
 Payments live in their own service, because a subscription is not a session. It needs the

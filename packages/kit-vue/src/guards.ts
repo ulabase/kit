@@ -1,3 +1,4 @@
+import { rememberReturnUrl } from '@ulabase/kit';
 import { isTemporaryFailure } from './store.js';
 import type { NavigationGuard } from 'vue-router';
 import type { RhAuthStore } from './store.js';
@@ -19,7 +20,8 @@ export interface RhGuards {
  * this for you and exposes the guards on its return value; use it directly only
  * if you manage the store yourself.
  *
- * `authGuard` redirects to `loginPath` when unauthenticated; `publicGuard`
+ * `authGuard` redirects to `loginPath` when unauthenticated, remembering the address for
+ * `takeReturnUrl()` after the sign-in; `publicGuard`
  * redirects to `appPath` when already authenticated. Both check the in-memory
  * session first and fall back to a `checkSession()` round trip.
  *
@@ -32,16 +34,22 @@ export function buildGuards(store: RhAuthStore, options: GuardOptions = {}): RhG
   const loginPath = options.loginPath ?? '/auth/login';
   const appPath = options.appPath ?? '/';
 
-  const authGuard: NavigationGuard = async () => {
+  // to the login, remembering the address for `takeReturnUrl()` after the sign-in
+  const toLogin = (fullPath: string): string => {
+    rememberReturnUrl(fullPath);
+    return loginPath;
+  };
+
+  const authGuard: NavigationGuard = async to => {
     if (store.isAuthenticated.value) return true;
     try {
       const user = await store.checkSession();
-      return user !== null ? true : loginPath;
+      return user !== null ? true : toLogin(to.fullPath);
     } catch (err) {
       // a service that does not answer (429, 5xx, no response) says nothing about the session:
       // the navigation waits, the user stays signed in, and `store.unavailable` lets the page say
       // so (#23). Any other failure, such as the 451 of a consents gate, is no session.
-      return isTemporaryFailure(err) ? false : loginPath;
+      return isTemporaryFailure(err) ? false : toLogin(to.fullPath);
     }
   };
 

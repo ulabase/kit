@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
+import { rememberReturnUrl } from '@ulabase/kit';
 import { useAuth } from './context.js';
 
 export interface GuardProps {
@@ -10,7 +11,7 @@ export interface GuardProps {
 
 /**
  * Wraps a protected route. Renders `children` when authenticated, otherwise
- * redirects to `/auth/login`. While the initial session check is still running
+ * redirects to `/auth/login`, remembering the address for `takeReturnUrl()` after the sign-in. While the initial session check is still running
  * it renders `fallback` (default `null`) rather than redirecting, so a reload
  * on a protected page doesn't flash the login screen.
  *
@@ -22,11 +23,16 @@ export interface GuardProps {
  */
 export function AuthGuard({ children, fallback = null }: GuardProps): ReactNode {
   const { isAuthenticated, initializing, unavailable, sessionExpired } = useAuth();
+  const location = useLocation();
   if (initializing) return fallback;
   // the service did not answer (429, 5xx, no response): the user is still signed in, so they
   // stay here, and the page says so from `unavailable` (#23)
   if (!isAuthenticated && unavailable) return fallback;
-  if (!isAuthenticated) return <Navigate to={sessionExpired ? '/auth/login?error=session_expired' : '/auth/login'} replace />;
+  if (!isAuthenticated) {
+    // the address for `takeReturnUrl()` after the sign-in
+    rememberReturnUrl(location.pathname + location.search + location.hash);
+    return <Navigate to={sessionExpired ? '/auth/login?error=session_expired' : '/auth/login'} replace />;
+  }
   return children;
 }
 
