@@ -113,6 +113,8 @@ Commands
   srv ls          List your services: id, name, plan, region, tags.
   app new         Download an app from a template into a new folder, install
                   its packages and connect it to one of your services.
+  env ls          List the environments of the app in this folder: the service
+                  of each, and the stored token that would be used for it.
   setup           Bring a service to the state your setup file describes.
                   Every step is a check and an apply, so running it against a
                   service already set up writes nothing.
@@ -177,11 +179,11 @@ Exit codes
  * The thing first, then the action, as `docker` and `gh` do: `srv new`, `srv ls`, `app new`. A
  * thing gathers its actions. The commands with no thing stay at the first level.
  */
-const COMMANDS = ['signup', 'login', 'logout', 'setup', 'srv', 'app'] as const;
+const COMMANDS = ['signup', 'login', 'logout', 'setup', 'srv', 'app', 'env'] as const;
 type Command = (typeof COMMANDS)[number];
 
 /** The actions of the commands that name a thing. */
-const ACTIONS: Partial<Record<Command, readonly string[]>> = { srv: ['new', 'ls'], app: ['new'] };
+const ACTIONS: Partial<Record<Command, readonly string[]>> = { srv: ['new', 'ls'], app: ['new'], env: ['ls'] };
 
 interface Args {
   command?: Command;
@@ -1038,6 +1040,41 @@ async function cmdAppNew(args: Args): Promise<number> {
   return 0;
 }
 
+/**
+ * `ulabase env ls`: the environments of the app, from its ulabase.json, with the service of each
+ * and the stored token `setup` would use for it. It asks the admin node nothing: the token shown
+ * is the first candidate by scope, and `setup` still checks it when it runs.
+ */
+function cmdEnvLs(args: Args): number {
+  // the app's folder: the one of --file, else the working directory; no setup file is needed to list
+  const appDir = args.file !== undefined ? dirname(args.file) : process.cwd();
+  const envs = readEnvironments(appDir);
+  const names = Object.keys(envs);
+  const fromEnv = Boolean(process.env[TOKEN_VAR]?.trim());
+  const store = readTokens();
+
+  const tokenFor = (srvId: string): string => {
+    if (fromEnv) return TOKEN_VAR;
+    if (!store) return 'none: ulabase login';
+    if (store.api !== args.api) return `none for ${args.api}`;
+    const first = tokensFor(store, srvId)[0];
+    return first ? `${maskToken(first.token)}, ${describeScope(first.scope)}` : 'none: ulabase login with one that can use it';
+  };
+
+  if (args.json) {
+    process.stdout.write(`${JSON.stringify(names.map(n => ({ env: n, srv: envs[n], token: tokenFor(envs[n]!) })), null, 2)}\n`);
+    return 0;
+  }
+  if (names.length === 0) {
+    process.stdout.write(`No environment in ${ENVIRONMENTS_FILE} yet. Name the first: ulabase setup --srv <id>\n`);
+    return 0;
+  }
+  const width = Math.max(...names.map(n => n.length), 'ENVIRONMENT'.length);
+  process.stdout.write(`${'ENVIRONMENT'.padEnd(width)}  SERVICE  TOKEN\n`);
+  for (const n of names) process.stdout.write(`${n.padEnd(width)}  ${envs[n]!.padEnd(7)}  ${tokenFor(envs[n]!)}\n`);
+  return 0;
+}
+
 async function cmdSetup(args: Args): Promise<number> {
   const env = args.env ?? DEFAULT_ENV;
   if (!isEnvName(env)) {
@@ -1117,6 +1154,7 @@ async function main(): Promise<number> {
     case 'setup': return cmdSetup(args);
     case 'srv': return args.action === 'ls' ? cmdSrvLs(args) : cmdSrvNew(args);
     case 'app': return cmdAppNew(args);
+    case 'env': return cmdEnvLs(args);
   }
 }
 

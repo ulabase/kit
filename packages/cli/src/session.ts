@@ -145,9 +145,12 @@ export function tokensFor(store: TokenStore, srvId: string): StoredToken[] {
   return [...limited, ...all, ...unknown];
 }
 
-/** A token as it may be shown: its first characters and its length, never the rest. */
+/**
+ * A token as it may be shown: its first characters and its last four, enough to tell two stored
+ * tokens apart and never enough to use one. A short string shows no end at all.
+ */
 export function maskToken(token: string): string {
-  return `${token.slice(0, 6)}… (${token.length} characters)`;
+  return token.length >= 20 ? `${token.slice(0, 6)}…${token.slice(-4)}` : `${token.slice(0, 2)}…`;
 }
 
 /** Remove the stored session. Returns whether there was one to remove. */

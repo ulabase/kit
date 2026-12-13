@@ -186,6 +186,7 @@ describe('more stored tokens (ulabase#24)', () => {
   });
 
   it('shows a token masked', () => {
-    expect(maskToken('ula_live_0123456789')).toBe('ula_li… (19 characters)');
+    expect(maskToken('ula_live_0123456789abcdef')).toBe('ula_li…cdef');
+    expect(maskToken('short')).toBe('sh…');
   });
 });

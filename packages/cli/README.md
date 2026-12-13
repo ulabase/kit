@@ -282,6 +282,9 @@ ulabase setup                     # development, c0ffee
 ulabase setup --env production    # production, 2000c9
 ```
 
+`ulabase env ls` lists the environments of the app, the service of each, and the stored token
+`setup` would use for it, masked.
+
 An environment never moves silently. `--srv` with `--env` points it at another service and says so
 ("production now points at 3f00ba, was 2000c9"). `--srv` without `--env` is about `development`:
 recorded when it has no service yet; refused when the service is another environment's ("2000c9 is
@@ -396,6 +399,7 @@ ulabase logout   [--srv <id>]
 ulabase srv new  [--plan free|launch|pro] [--no-open]
 ulabase srv ls   [--json]
 ulabase app new  --name <name> --from <template> [--srv <id>] [--no-install] [--no-setup]
+ulabase env ls   [--json]
 ulabase setup    [--srv <id>] [--env <name>] [options]
 
 --file <path>   A module exporting a setup (default export, or `setup`).
