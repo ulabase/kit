@@ -4,7 +4,7 @@ import { defineEventHandler } from 'h3';
 import { rhAuthServerMiddleware } from '../middleware';
 import { call, setCookieHeader } from './server';
 
-const config = { apiBaseUrl: 'https://x.restheart.com' };
+const config = { apiBaseUrl: 'https://abc123.ulabase.app' };
 const ok = defineEventHandler(() => 'ok');
 
 /** A JWT (unsigned — only iat/exp matter) with a given age. */
@@ -28,7 +28,7 @@ describe('proactive refresh', () => {
       path: '/app',
       cookie: 'rh_session=' + makeJwt(810, 900),
     });
-    expect(fetch).toHaveBeenCalledWith('https://x.restheart.com/token?renew', expect.anything());
+    expect(fetch).toHaveBeenCalledWith('https://abc123.ulabase.app/token?renew', expect.anything());
     expect(setCookieHeader(res)).toContain('rh_session=NEW_TOKEN');
     expect(res.status).toBe(200);
   });

@@ -4,7 +4,7 @@ import { HttpClient, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { httpClientTransport } from './http-transport';
 
-const URL = 'https://x.restheart.com/demo';
+const URL = 'https://abc123.ulabase.app/demo';
 
 let send: (url: string, init?: RequestInit) => Promise<Response>;
 

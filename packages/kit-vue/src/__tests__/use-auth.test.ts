@@ -6,7 +6,7 @@ import { useAuth } from '../use-auth';
 
 vi.mock('@ulabase/kit');
 
-const config = { apiBaseUrl: 'https://x.restheart.com' };
+const config = { apiBaseUrl: 'https://abc123.ulabase.app' };
 
 beforeEach(() => {
   vi.clearAllMocks();

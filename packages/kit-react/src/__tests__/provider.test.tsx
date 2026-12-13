@@ -9,7 +9,7 @@ import { RhAuthProvider, useAuth, RhPaymentsProvider, usePayments } from '../ind
 // which core calls fire, and how the reactive state reacts.
 vi.mock('@ulabase/kit');
 
-const config = { apiBaseUrl: 'https://x.restheart.com' };
+const config = { apiBaseUrl: 'https://abc123.ulabase.app' };
 const user = { _id: 'a@b.com', roles: ['user'], team: { _id: { $oid: '1' }, role: 'owner' } } as kit.UserInfo;
 
 const wrapper = ({ children }: { children: ReactNode }) => (
@@ -149,7 +149,7 @@ const subscriptionFixture: kit.Subscription = {
   seats: { limit: 10, licensed: 3, available: 7, over_limit: false },
 };
 
-const paymentsConfig = { apiBaseUrl: 'https://x.restheart.com', payments: true };
+const paymentsConfig = { apiBaseUrl: 'https://abc123.ulabase.app', payments: true };
 
 const paymentsWrapper = ({ children }: { children: ReactNode }) => (
   <RhAuthProvider config={paymentsConfig}>
@@ -285,7 +285,7 @@ describe('E. Payments', () => {
   });
 
   it('E7 canManageBilling respects custom ownershipRole', async () => {
-    const customConfig = { apiBaseUrl: 'https://x.restheart.com', payments: true, ownershipRole: 'admin' };
+    const customConfig = { apiBaseUrl: 'https://abc123.ulabase.app', payments: true, ownershipRole: 'admin' };
     const customWrapper = ({ children }: { children: ReactNode }) => (
       <RhAuthProvider config={customConfig}>
         <RhPaymentsProvider config={customConfig}>{children}</RhPaymentsProvider>

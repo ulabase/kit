@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { invite, updateMemberAppRoles } from '../../index';
 
-const apiBaseUrl = 'https://x.restheart.com';
+const apiBaseUrl = 'https://abc123.ulabase.app';
 
 function bodyOf(transport: ReturnType<typeof vi.fn>): unknown {
   const [, init] = transport.mock.calls[0]!;

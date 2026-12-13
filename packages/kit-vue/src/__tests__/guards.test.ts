@@ -6,7 +6,7 @@ import { buildGuards } from '../guards';
 
 vi.mock('@ulabase/kit');
 
-const config = { apiBaseUrl: 'https://x.restheart.com' };
+const config = { apiBaseUrl: 'https://abc123.ulabase.app' };
 const user = { _id: 'a@b.com', roles: ['user'] } as kit.UserInfo;
 const to = { fullPath: '/app' } as RouteLocationNormalized;
 const from = { fullPath: '/' } as RouteLocationNormalized;

@@ -11,7 +11,7 @@ import {
 } from '../../index';
 import type { AuthConfig, Subscription } from '../../types';
 
-const apiBaseUrl = 'https://x.restheart.com';
+const apiBaseUrl = 'https://abc123.ulabase.app';
 
 function subscription(overrides: Partial<Subscription> = {}): Subscription {
   return {

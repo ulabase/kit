@@ -10,7 +10,7 @@ import { RH_AUTH_CONFIG } from './tokens';
 // assert only the service's signal wiring.
 vi.mock('@ulabase/kit');
 
-const config = { apiBaseUrl: 'https://x.restheart.com' };
+const config = { apiBaseUrl: 'https://abc123.ulabase.app' };
 const user = { _id: 'a@b.com', roles: ['user'], team: { _id: { $oid: '1' }, role: 'owner' } } as kit.UserInfo;
 
 function service(): RhAuthService {
@@ -124,7 +124,7 @@ function paymentsService(ownershipRole?: string): RhPaymentsService {
     providers: [
       RhAuthService,
       RhPaymentsService,
-      { provide: RH_AUTH_CONFIG, useValue: { apiBaseUrl: 'https://x.restheart.com', payments: true, ownershipRole } },
+      { provide: RH_AUTH_CONFIG, useValue: { apiBaseUrl: 'https://abc123.ulabase.app', payments: true, ownershipRole } },
     ],
   });
   // Inject RhAuthService first so it's created with the test module's config

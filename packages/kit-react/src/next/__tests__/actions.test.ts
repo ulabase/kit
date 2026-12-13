@@ -11,7 +11,7 @@ vi.mock('@ulabase/kit');
 import * as kit from '@ulabase/kit';
 import { rhLogin, rhLogout, rhSwitchTeam } from '../actions';
 
-const config = { apiBaseUrl: 'https://x.restheart.com' };
+const config = { apiBaseUrl: 'https://abc123.ulabase.app' };
 
 beforeEach(() => {
   vi.clearAllMocks();

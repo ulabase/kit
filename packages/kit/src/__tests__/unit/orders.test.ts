@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createOrder, getCatalog, getCatalogItem, getOrder, readOrderRef, waitForOrder } from '../../index';
 import type { AuthConfig, Order } from '../../types';
 
-const apiBaseUrl = 'https://x.restheart.com';
+const apiBaseUrl = 'https://abc123.ulabase.app';
 
 function order(overrides: Partial<Order> = {}): Order {
   return {

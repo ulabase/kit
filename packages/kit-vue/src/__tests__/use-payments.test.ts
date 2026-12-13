@@ -7,7 +7,7 @@ import { usePayments } from '../use-payments';
 
 vi.mock('@ulabase/kit');
 
-const config = { apiBaseUrl: 'https://x.restheart.com', payments: true };
+const config = { apiBaseUrl: 'https://abc123.ulabase.app', payments: true };
 
 beforeEach(() => {
   vi.clearAllMocks();

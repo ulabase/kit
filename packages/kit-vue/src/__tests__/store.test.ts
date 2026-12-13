@@ -7,7 +7,7 @@ import { createRhPaymentsStore } from '../payments';
 // mock it and assert only the store's reactive wiring.
 vi.mock('@ulabase/kit');
 
-const config = { apiBaseUrl: 'https://x.restheart.com' };
+const config = { apiBaseUrl: 'https://abc123.ulabase.app' };
 const user = { _id: 'a@b.com', roles: ['user'], team: { _id: { $oid: '1' }, role: 'owner' } } as kit.UserInfo;
 
 function signedIn(teams: unknown[] = [{ id: { $oid: '1' }, role: 'owner' }]) {
@@ -113,7 +113,7 @@ const subscriptionFixture: kit.Subscription = {
   seats: { limit: 10, licensed: 3, available: 7, over_limit: false },
 };
 
-const paymentsConfig = { apiBaseUrl: 'https://x.restheart.com', payments: true };
+const paymentsConfig = { apiBaseUrl: 'https://abc123.ulabase.app', payments: true };
 
 function signedInWithSubscription(teams: unknown[] = [{ id: { $oid: '1' }, role: 'owner' }]) {
   vi.mocked(kit.getToken).mockReturnValue('tok');
@@ -228,7 +228,7 @@ describe('E. Payments', () => {
   });
 
   it('E7 canManageBilling respects custom ownershipRole', async () => {
-    const customConfig = { apiBaseUrl: 'https://x.restheart.com', payments: true, ownershipRole: 'admin' };
+    const customConfig = { apiBaseUrl: 'https://abc123.ulabase.app', payments: true, ownershipRole: 'admin' };
     const adminUser = { _id: 'a@b.com', roles: ['user'], team: { _id: { $oid: '1' }, role: 'admin' } } as unknown as kit.UserInfo;
     vi.mocked(kit.getToken).mockReturnValue('tok');
     vi.mocked(kit.checkSession).mockResolvedValue(adminUser);

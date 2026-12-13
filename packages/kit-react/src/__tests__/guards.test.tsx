@@ -6,7 +6,7 @@ import { AuthGuard, PublicGuard, RhAuthProvider, useAuth } from '../index';
 
 vi.mock('@ulabase/kit');
 
-const config = { apiBaseUrl: 'https://x.restheart.com' };
+const config = { apiBaseUrl: 'https://abc123.ulabase.app' };
 const user = { _id: 'a@b.com', roles: ['user'] } as kit.UserInfo;
 
 function tree(initial: string) {

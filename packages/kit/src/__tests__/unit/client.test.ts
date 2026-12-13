@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiFetch, clearToken, getTokenClaims, setToken } from '../../index';
 import type { ApiError, AuthConfig } from '../../types';
 
-const apiBaseUrl = 'https://x.restheart.com';
+const apiBaseUrl = 'https://abc123.ulabase.app';
 
 /** A JWT with the given payload. Unsigned — nothing here verifies it. */
 function jwt(payload: Record<string, unknown>): string {

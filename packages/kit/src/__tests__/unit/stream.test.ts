@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { clearToken, setToken, stream } from '../../index';
 import type { ApiError, AuthConfig, StreamEvent } from '../../index';
 
-const config: AuthConfig = { apiBaseUrl: 'https://x.restheart.com' };
+const config: AuthConfig = { apiBaseUrl: 'https://abc123.ulabase.app' };
 
 /** A response whose body yields the given chunks, then stays open until aborted. */
 function sse(chunks: string[], { end = false } = {}): (input: RequestInfo | URL, init?: RequestInit) => Promise<Response> {
@@ -62,7 +62,7 @@ describe('stream', () => {
     close();
     expect(transport).not.toHaveBeenCalled();
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe('https://x.restheart.com/coll/_streams/all');
+    expect(url).toBe('https://abc123.ulabase.app/coll/_streams/all');
     const headers = new Headers(init.headers);
     expect(headers.get('Authorization')).toBe('Bearer tok');
     expect(headers.get('Accept')).toBe('text/event-stream');

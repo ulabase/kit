@@ -3,7 +3,7 @@ import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { rhAuthMiddleware } from '../middleware';
 
-const config = { apiBaseUrl: 'https://x.restheart.com' };
+const config = { apiBaseUrl: 'https://abc123.ulabase.app' };
 
 /** A JWT (unsigned — only iat/exp matter to the middleware) with a given age. */
 function makeJwt(issuedSecondsAgo: number, ttlSeconds: number): string {
@@ -30,7 +30,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('proactive refresh', () => {
   it('renews and rewrites the cookie once the token passes 80% of its TTL', async () => {
     const res = await rhAuthMiddleware(config)(request('/app', makeJwt(810, 900)));
-    expect(fetch).toHaveBeenCalledWith('https://x.restheart.com/token?renew', expect.anything());
+    expect(fetch).toHaveBeenCalledWith('https://abc123.ulabase.app/token?renew', expect.anything());
     expect(res.cookies.get('rh_session')?.value).toBe('NEW_TOKEN');
   });
 
