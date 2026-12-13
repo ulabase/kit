@@ -19,16 +19,19 @@ import { openPage } from './open.js';
 import { maskEcho } from './mask.js';
 import { PLAN_TIERS, formatServices, planLabel, sortServices, type ListedService } from './services.js';
 import {
-  cloneStarter,
+  cloneTemplate,
   folderIsFree,
   hasGit,
   installPackages,
   isAppName,
+  isRepoName,
   isStarterName,
-  listStarters,
+  listTemplates,
   nameThePackage,
   startCommand,
-  starterRepoPage,
+  starterRepo,
+  templateRepoPage,
+  templateStatus,
 } from './apps.js';
 
 /** The admin node of Ulabase. */
@@ -86,7 +89,7 @@ ulabase — the Ulabase CLI, also installed as \`ula\`
   ulabase signup
   ulabase srv new
   ulabase login --new-token
-  ulabase app new --name my-app --starter react
+  ulabase app new --name my-app --from starter-react
   ulabase setup --srv c0ffee
 
   npm i -g ulabase        for a terminal
@@ -99,8 +102,8 @@ Commands
   logout          Forget the stored token.
   srv new         Open the page where you create a service.
   srv ls          List your services: id, name, plan, region, tags.
-  app new         Download a starter app into a new folder, install its
-                  packages and connect it to one of your services.
+  app new         Download an app from a template into a new folder, install
+                  its packages and connect it to one of your services.
   setup           Bring a service to the state your setup file describes.
                   Every step is a check and an apply, so running it against a
                   service already set up writes nothing.
@@ -114,8 +117,10 @@ Options
   --new-token     With login: open the page that creates a token, then ask for it.
   --plan <plan>   With srv new: free, launch or pro, selected on the page.
   --name <name>   With app new: the name of the app, and of its folder.
-  --starter <s>   With app new: the starter to download. \`--starter react\` is
-                  github.com/ulabase/starter-react; any starter there works.
+  --from <repo>   With app new: the template to download, a repository of
+                  github.com/ulabase marked as a template on GitHub:
+                  \`--from starter-react\`, \`--from yoga-studio\`.
+  --starter <s>   With app new: the same as \`--from starter-<s>\`.
   --no-install    With app new: do not run npm install.
   --no-setup      With app new: do not connect the app to a service.
   --srv <id>      The service to set up, or to connect a new app to.
@@ -181,6 +186,7 @@ interface Args {
   plan?: string;
   name?: string;
   starter?: string;
+  from?: string;
   noInstall: boolean;
   noSetup: boolean;
   env?: string;
@@ -244,6 +250,7 @@ function parseArgs(argv: string[]): Args {
       case '--plan': args.plan = argv[++i]; break;
       case '--name': args.name = argv[++i]; break;
       case '--starter': args.starter = argv[++i]; break;
+      case '--from': args.from = argv[++i]; break;
       case '--no-install': args.noInstall = true; break;
       case '--no-setup': args.noSetup = true; break;
       case '--env': args.env = argv[++i]; break;
@@ -664,7 +671,7 @@ function cmdSignup(args: Args): number {
     'After you sign up, the console creates your first service with one button.\n' +
       'Then, here:\n\n' +
       '  ulabase login --new-token\n' +
-      '  ulabase app new --name <name> --starter react\n'
+      '  ulabase app new --name <name> --from starter-react\n'
   );
   return 0;
 }
@@ -755,11 +762,11 @@ async function serviceForApp(args: Args, admin: AdminClient): Promise<string | n
 }
 
 /**
- * `ulabase app new`: a starter app in a new folder, its packages installed, connected to a
+ * `ulabase app new`: an app from a template in a new folder, its packages installed, connected to a
  * service.
  *
  * It creates no service and needs no token to download: with no session it leaves a working
- * tree and says what is missing. Connecting is the starter's own setup, run as `ulabase setup`
+ * tree and says what is missing. Connecting is the template's own setup, run as `ulabase setup`
  * would in that folder: it configures the service and writes its address into the app.
  */
 async function cmdAppNew(args: Args): Promise<number> {
@@ -768,7 +775,7 @@ async function cmdAppNew(args: Args): Promise<number> {
   // the name: an option, asked for on a terminal
   let name = args.name;
   if (name === undefined) {
-    if (!interactive) throw new Error('--name is required: ulabase app new --name <name> --starter <starter>');
+    if (!interactive) throw new Error('--name is required: ulabase app new --name <name> --from <template>');
     name = (await prompt('The name of the app, and of its folder: ')).trim();
   }
   if (!isAppName(name)) {
@@ -777,21 +784,47 @@ async function cmdAppNew(args: Args): Promise<number> {
     );
   }
 
-  // the starter: an option, asked for from the list of the ones that exist
-  let starter = args.starter;
-  if (starter === undefined) {
-    if (!interactive) throw new Error('--starter is required: ulabase app new --name <name> --starter <starter>');
-    const starters = await listStarters();
-    if (!starters || starters.length === 0) {
-      throw new Error('Could not read the list of starters. Pass one with --starter: see https://github.com/ulabase');
-    }
-    process.stdout.write('\nWhich starter?\n\n');
-    const picked = await choose('A number:', starters);
-    if (picked < 0) throw new Error('No starter chosen.');
-    starter = starters[picked]!;
+  // the template: --from, or --starter as its shortcut, or asked for from the list GitHub gives
+  if (args.from !== undefined && args.starter !== undefined) {
+    throw new Error('Pass --from or --starter, not both: --starter react is --from starter-react.');
   }
-  if (!isStarterName(starter)) {
-    throw new Error(`--starter takes the name of a starter, such as react, not "${starter}".`);
+  if (args.starter !== undefined && !isStarterName(args.starter)) {
+    throw new Error(`--starter takes the name of a starter, such as react, not "${args.starter}".`);
+  }
+  let repo = args.from ?? (args.starter !== undefined ? starterRepo(args.starter) : undefined);
+  if (repo === undefined) {
+    if (!interactive) throw new Error('--from is required: ulabase app new --name <name> --from <template>');
+    const templates = await listTemplates();
+    if (!templates || templates.length === 0) {
+      throw new Error('Could not read the list of templates. Pass one with --from: see https://github.com/ulabase');
+    }
+    process.stdout.write('\nWhich template?\n\n');
+    const width = Math.max(...templates.map(t => t.name.length));
+    const picked = await choose(
+      'A number:',
+      templates.map(t => (t.description ? `${t.name.padEnd(width)}  ${t.description}` : t.name))
+    );
+    if (picked < 0) throw new Error('No template chosen.');
+    repo = templates[picked]!.name;
+  }
+  if (!isRepoName(repo)) {
+    throw new Error(`--from takes the name of a repository of github.com/ulabase, such as starter-react, not "${repo}".`);
+  }
+
+  // a repository of the organization is downloaded only if GitHub marks it as a template
+  const status = await templateStatus(repo);
+  if (status && !status.exists) {
+    const templates = await listTemplates();
+    throw new Error(
+      `There is no template called "${repo}".` +
+        (templates?.length ? ` The templates are: ${templates.map(t => t.name).join(', ')}.` : '')
+    );
+  }
+  if (status && !status.template) {
+    throw new Error(`github.com/ulabase/${repo} is not a template. Nothing was downloaded.`);
+  }
+  if (!status) {
+    process.stderr.write('GitHub could not be asked whether this is a template; downloading it anyway.\n');
   }
 
   const dir = resolve(process.cwd(), name);
@@ -801,21 +834,13 @@ async function cmdAppNew(args: Args): Promise<number> {
 
   if (!hasGit()) {
     throw new Error(
-      `git is required to download a starter, and it was not found.\nInstall git, or download the starter by hand: ${starterRepoPage(starter)}`
+      `git is required to download a template, and it was not found.\nInstall git, or download it by hand: ${templateRepoPage(repo)}`
     );
   }
 
-  process.stdout.write(`Downloading the ${starter} starter into ${name}...\n`);
-  if (!cloneStarter(starter, dir)) {
-    const starters = await listStarters();
-    if (starters && !starters.includes(starter)) {
-      throw new Error(`There is no starter called "${starter}". The starters are: ${starters.join(', ')}.`);
-    }
-    throw new Error(
-      starters
-        ? `Could not download the ${starter} starter. Check your connection and try again.`
-        : `Could not download the ${starter} starter. The starters are at https://github.com/ulabase`
-    );
+  process.stdout.write(`Downloading ${repo} into ${name}...\n`);
+  if (!cloneTemplate(repo, dir)) {
+    throw new Error(`Could not download ${repo}. Check your connection and try again.`);
   }
 
   nameThePackage(dir, name);
@@ -829,7 +854,7 @@ async function cmdAppNew(args: Args): Promise<number> {
     if (!installed) process.stderr.write('npm install failed. Run it again in the folder of the app.\n');
   }
 
-  // Connecting: the starter's setup, on the service chosen. Each reason not to is said.
+  // Connecting: the template's setup, on the service chosen. Each reason not to is said.
   let connected: string | null = null;
   const missing: string[] = [];
 
@@ -848,7 +873,7 @@ async function cmdAppNew(args: Args): Promise<number> {
     } else {
       const file = DEFAULT_FILES.map(f => resolve(dir, f)).find(f => existsSync(f));
       if (!file) {
-        process.stdout.write('This starter has no setup file: there is nothing to connect.\n');
+        process.stdout.write('This template has no setup file: there is nothing to connect.\n');
       } else {
         process.stdout.write(`\nConnecting ${name} to the service ${srvId}:\n\n`);
         const code = await runAndReport(await loadSetup(file), admin, args, srvId, DEFAULT_ENV);

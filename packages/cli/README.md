@@ -7,7 +7,7 @@ Ulabase service from a file committed to git.
 ulabase signup                                  # your account, in the browser
 ulabase srv new                                 # your service, in the browser
 ulabase login --new-token                       # a token, created in the browser
-ulabase app new --name my-app --starter react     # a starter app, connected to your service
+ulabase app new --name my-app --from starter-react   # an app from a template, connected to your service
 ulabase srv ls                                  # your services
 ulabase setup --srv c0ffee                      # a service, set up from a file
 ```
@@ -198,7 +198,7 @@ open a page of the console, and you finish there. The last one runs in the termi
 ulabase signup
 ulabase srv new
 ulabase login --new-token
-ulabase app new --name my-app --starter react
+ulabase app new --name my-app --from starter-react
 ```
 
 ### The commands that open a page
@@ -227,22 +227,28 @@ c0ffee  shop       Free    eu-central-1  prod, web
 The services of all your teams, with a `TEAM` column when they are in more than one. The id is what
 `--srv` takes. A token limited to some services lists only those. `--json` prints the list as JSON.
 
-### `ulabase app new --name <name> --starter <starter>`
+### `ulabase app new --name <name> --from <template>`
 
-Downloads a starter app into a new folder, installs its packages and connects it to a service.
+Downloads an app from a template into a new folder, installs its packages and connects it to a
+service.
 
 - `--name` is the name of the app. The command creates the folder and writes the name in the app's
   `package.json`. A folder that exists and is not empty stops the command, and nothing changes.
-- `--starter` names the starter by a rule, with no list in the code: `--starter x` is the
-  repository `github.com/ulabase/starter-x`. So `react`, `ng`, `vue` and `ecommerce` work today,
-  and a starter published later works with no new release of this package. A name that matches no
-  repository gets the list of the starters that exist, read from GitHub at that moment.
-- The option takes a name, never an address or another owner. `npm install` runs the starter's
+- `--from` is a template: a repository of `github.com/ulabase` that GitHub marks as a template (the
+  "Template repository" setting), named as it is. The base apps are `starter-react`, `starter-ng`
+  and `starter-vue`; the complete apps built on them are templates too, such as the yoga studio of
+  the video series. There is no list in the code: the command asks GitHub, so a template published
+  later works with no new release of this package. A repository that is not a template is refused,
+  and a name that matches none gets the list of the templates that exist. With no `--from` on a
+  terminal, the command shows that list, with each template's description, and asks.
+- `--starter x` is a shortcut for `--from starter-x`, kept from the first releases: `--starter
+  react` is `--from starter-react`.
+- The option takes a name, never an address or another owner. `npm install` runs the template's
   install scripts, so the code comes from the `ulabase` organization only.
 - The download is `git clone --depth 1`, with the `.git` folder removed afterwards. git must be
   installed.
-- What belongs to the starter's repository is removed too: `.github`, its CI, and `openwiki`, a
-  wiki generated from the starter's code. The new folder is your app, with no history.
+- What belongs to the template's repository is removed too: `.github`, its CI, and `openwiki`, a
+  wiki generated from the template's code. The new folder is your app, with no history.
 
 Then the command connects the app. It takes the service from `--srv`, or lists your services and
 asks. Connecting runs the starter's own setup file, as `ulabase setup --srv <id>` would in that
@@ -361,7 +367,7 @@ ulabase login    [--new-token] [--no-open]
 ulabase logout
 ulabase srv new  [--plan free|launch|pro] [--no-open]
 ulabase srv ls   [--json]
-ulabase app new  --name <name> --starter <starter> [--srv <id>] [--no-install] [--no-setup]
+ulabase app new  --name <name> --from <template> [--srv <id>] [--no-install] [--no-setup]
 ulabase setup    --srv <id> [--env <name>] [options]
 
 --file <path>   A module exporting a setup (default export, or `setup`).

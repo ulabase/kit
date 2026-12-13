@@ -5,12 +5,17 @@ import { describe, expect, it } from 'vitest';
 import {
   folderIsFree,
   isAppName,
+  isRepoName,
   isStarterName,
   listStarters,
+  listTemplates,
   nameThePackage,
   removeRepositoryFiles,
   startCommand,
+  starterRepo,
   starterRepoUrl,
+  templateRepoUrl,
+  templateStatus,
 } from '../../apps.js';
 
 describe('starterRepoUrl', () => {
@@ -24,6 +29,68 @@ describe('starterRepoUrl', () => {
       expect(isStarterName(bad)).toBe(false);
       expect(() => starterRepoUrl(bad)).toThrow();
     }
+  });
+});
+
+describe('templateRepoUrl', () => {
+  it('is the repository of the organization, named as it is', () => {
+    expect(templateRepoUrl('starter-react')).toBe('https://github.com/ulabase/starter-react.git');
+    expect(templateRepoUrl('yoga-studio')).toBe('https://github.com/ulabase/yoga-studio.git');
+  });
+
+  it('takes a name, never an address or another owner', () => {
+    for (const bad of ['https://github.com/evil/x', 'evil/x', '../x', 'a..b', '', 'Yoga', '-x', '.x']) {
+      expect(isRepoName(bad)).toBe(false);
+      expect(() => templateRepoUrl(bad)).toThrow();
+    }
+  });
+
+  it('--starter x is the template starter-x', () => {
+    expect(starterRepo('ng')).toBe('starter-ng');
+    expect(() => starterRepo('evil/x')).toThrow();
+  });
+});
+
+describe('listTemplates', () => {
+  const answer = (body: unknown, ok = true) => async () => ({ ok, json: async () => body }) as Response;
+
+  it('reads the public repositories GitHub marks as templates, with their descriptions', async () => {
+    const repos = [
+      { name: 'yoga-studio', is_template: true, description: 'The app of the video series' },
+      { name: 'kit', is_template: false },
+      { name: 'starter-react', is_template: true, description: null },
+      { name: 'starter-old', is_template: true, archived: true },
+      { name: 'starter-unmarked' },
+    ];
+    expect(await listTemplates(answer(repos))).toEqual([
+      { name: 'starter-react', description: '' },
+      { name: 'yoga-studio', description: 'The app of the video series' },
+    ]);
+  });
+
+  it('answers null when GitHub cannot be asked', async () => {
+    expect(await listTemplates(answer([], false))).toBeNull();
+  });
+});
+
+describe('templateStatus', () => {
+  const answer = (status: number, body: unknown = {}) => async () =>
+    ({ ok: status >= 200 && status < 300, status, json: async () => body }) as Response;
+
+  it('says whether the repository exists and is a template', async () => {
+    expect(await templateStatus('starter-react', answer(200, { is_template: true }))).toEqual({ exists: true, template: true });
+    expect(await templateStatus('kit', answer(200, { is_template: false }))).toEqual({ exists: true, template: false });
+    expect(await templateStatus('old', answer(200, { is_template: true, archived: true }))).toEqual({ exists: true, template: false });
+    expect(await templateStatus('nope', answer(404))).toEqual({ exists: false, template: false });
+  });
+
+  it('answers null when GitHub cannot be asked', async () => {
+    expect(await templateStatus('starter-react', answer(403))).toBeNull();
+    expect(
+      await templateStatus('starter-react', async () => {
+        throw new Error('offline');
+      })
+    ).toBeNull();
   });
 });
 
