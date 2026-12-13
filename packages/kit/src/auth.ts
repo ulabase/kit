@@ -264,6 +264,18 @@ export async function verify(
 }
 
 /**
+ * The credentials of a Basic Authorization header: `email:password` as UTF-8, then base64.
+ * `btoa` alone takes Latin-1 only and throws on a password such as `pass€word`; the service reads
+ * the header as UTF-8.
+ */
+function basicCredentials(email: string, password: string): string {
+  const bytes = new TextEncoder().encode(`${email}:${password}`);
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
+/**
  * Login.
  *
  * @param mode 'bearer' (default): POST /token, stores token in localStorage.
@@ -275,7 +287,7 @@ export async function login<E extends object = Record<never, never>>(
   password: string,
   mode: LoginMode = 'bearer'
 ): Promise<UserInfo<E>> {
-  const credentials = btoa(`${email}:${password}`);
+  const credentials = basicCredentials(email, password);
 
   if (mode === 'cookie') {
     // Cookie login — backend sets JWT cookie, no token in response
