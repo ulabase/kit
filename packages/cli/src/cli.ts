@@ -9,12 +9,18 @@ import { DEFAULT_ENV, isEnvName, runSetup, type Setup, type SetupReport, type Pr
 import {
   TOKEN_VAR,
   clearSession,
+  maskToken,
   readSession,
+  readTokens,
   resolveToken,
   sessionPath,
-  writeSession,
+  tokensFor,
+  withToken,
+  writeTokens,
   type ResolvedToken,
+  type TokenScope,
 } from './session.js';
+import { ENVIRONMENTS_FILE, readEnvironments, resolveService, writeEnvironment } from './environments.js';
 import { openPage } from './open.js';
 import { maskEcho } from './mask.js';
 import { PLAN_TIERS, formatServices, planLabel, sortServices, type ListedService } from './services.js';
@@ -90,16 +96,19 @@ ulabase — the Ulabase CLI, also installed as \`ula\`
   ulabase srv new
   ulabase login --new-token
   ulabase app new --name my-app --from starter-react
-  ulabase setup --srv c0ffee
+  ulabase setup --srv c0ffee                 the first time; then: ulabase setup
 
   npm i -g ulabase        for a terminal
   npx ulabase setup       for a pipeline
 
 Commands
   signup          Open the page where you create your account.
-  login           Store a personal access token for later commands.
-                  --new-token opens the page where you create one first.
-  logout          Forget the stored token.
+  login           Store a personal access token for later commands. Each
+                  login adds a token: a token limited to some services is
+                  used for them, one with no limit for the rest.
+                  --new-token opens the page where you create one first;
+                  --list shows the stored tokens, masked, and their services.
+  logout          Forget the stored tokens; with --srv, the ones for it only.
   srv new         Open the page where you create a service.
   srv ls          List your services: id, name, plan, region, tags.
   app new         Download an app from a template into a new folder, install
@@ -123,7 +132,9 @@ Options
   --starter <s>   With app new: the same as \`--from starter-<s>\`.
   --no-install    With app new: do not run npm install.
   --no-setup      With app new: do not connect the app to a service.
-  --srv <id>      The service to set up, or to connect a new app to.
+  --srv <id>      The service to set up, or to connect a new app to. Given
+                  once, it is recorded for the environment in ${ENVIRONMENTS_FILE}:
+                  after that, setup finds it with no --srv.
   --env <name>    The environment the setup is for (default: development).
                   The step that writes the service's address into the app
                   chooses the file from it: --env production for production.
@@ -178,6 +189,8 @@ interface Args {
   action?: string;
   file?: string;
   srv?: string;
+  /** With login: list the stored tokens. */
+  list: boolean;
   api: string;
   /** Whether `--api` was on the line, as against the default. */
   apiGiven: boolean;
@@ -203,6 +216,7 @@ function parseArgs(argv: string[]): Args {
     apiGiven: false,
     noOpen: false,
     newToken: false,
+    list: false,
     noInstall: false,
     noSetup: false,
     dryRun: false,
@@ -247,6 +261,7 @@ function parseArgs(argv: string[]): Args {
       case '--api': args.api = argv[++i] ?? defaultApi(); args.apiGiven = true; break;
       case '--no-open': args.noOpen = true; break;
       case '--new-token': args.newToken = true; break;
+      case '--list': args.list = true; break;
       case '--plan': args.plan = argv[++i]; break;
       case '--name': args.name = argv[++i]; break;
       case '--starter': args.starter = argv[++i]; break;
@@ -488,6 +503,7 @@ function requireToken(): ResolvedToken {
  * paste the right thing.
  */
 async function cmdLogin(args: Args): Promise<number> {
+  if (args.list) return listTokens();
   const fromEnv = process.env[TOKEN_VAR]?.trim();
 
   if (!fromEnv && !process.stdin.isTTY) {
@@ -539,12 +555,56 @@ async function cmdLogin(args: Args): Promise<number> {
 
   warnIfNotAPat(token);
 
-  const path = writeSession({ token, api: args.api });
-  process.stdout.write(`Logged in to ${args.api}.\nToken stored in ${path} (mode 0600).\n`);
+  // the token's scope, so that later commands choose the right token for each service
+  const scope = await tokenScope(admin);
+  const store = withToken(readTokens(), args.api, scope ? { token, scope } : { token });
+  const path = writeTokens(store);
+  process.stdout.write(
+    `Logged in to ${args.api}, for ${describeScope(scope)}.\nToken stored in ${path} (mode 0600)` +
+      (store.tokens.length > 1 ? `, with ${store.tokens.length - 1} more: ulabase login --list` : '') +
+      '.\n'
+  );
   return 0;
 }
 
-function cmdLogout(): number {
+/**
+ * What a token may act on, from the admin node (`GET /srvs-mgmt/_token`): every service of its
+ * account, or the services it is limited to. `undefined` from an admin node without the endpoint.
+ */
+async function tokenScope(admin: AdminClient): Promise<TokenScope | undefined> {
+  try {
+    const res = await admin.fetch('/srvs-mgmt/_token');
+    const body = (await res.json()) as { scope?: unknown };
+    if (body.scope === 'all') return 'all';
+    if (Array.isArray(body.scope) && body.scope.every(x => typeof x === 'string')) return body.scope as string[];
+  } catch {
+    // an earlier admin node: the token is stored with no scope, and tried
+  }
+  return undefined;
+}
+
+function describeScope(scope: TokenScope | undefined): string {
+  if (scope === 'all') return 'all your services';
+  if (scope === undefined) return 'services not known yet';
+  return scope.length === 1 ? `the service ${scope[0]} only` : `the services ${scope.join(', ')} only`;
+}
+
+/** `ulabase login --list`: the stored tokens, masked, with what each may act on. */
+function listTokens(): number {
+  const store = readTokens();
+  const fromEnv = process.env[TOKEN_VAR]?.trim();
+  if (fromEnv) process.stdout.write(`${TOKEN_VAR} is set: it is used, and the stored tokens are not.\n`);
+  if (!store) {
+    process.stdout.write('No stored token. Run `ulabase login`.\n');
+    return 0;
+  }
+  process.stdout.write(`Stored tokens, for ${store.api}:\n`);
+  for (const t of store.tokens) process.stdout.write(`  ${maskToken(t.token)}  ${describeScope(t.scope)}\n`);
+  return 0;
+}
+
+function cmdLogout(args: Args): number {
+  if (args.srv !== undefined) return logoutService(args.srv);
   const removed = clearSession();
   process.stdout.write(
     removed ? `Logged out. Removed ${sessionPath()}.\n` : 'Not logged in; nothing to remove.\n'
@@ -616,7 +676,28 @@ function summarise(report: SetupReport): void {
  * What `setup`, `srv ls` and `app new` have in common: a credential, a refusal to send a stored
  * one to another admin node, and one cheap call that turns a revoked token into a sentence.
  */
-async function signedInAdmin(args: Args): Promise<AdminClient> {
+/** `ulabase logout --srv <id>`: the stored tokens limited to that service go; the others stay. */
+function logoutService(srvId: string): number {
+  const store = readTokens();
+  const gone = store?.tokens.filter(t => Array.isArray(t.scope) && t.scope.includes(srvId)) ?? [];
+  if (!store || gone.length === 0) {
+    process.stdout.write(`No stored token is limited to ${srvId}; nothing to remove.\n`);
+    return 0;
+  }
+  const kept = store.tokens.filter(t => !gone.includes(t));
+  if (kept.length) writeTokens({ api: store.api, tokens: kept });
+  else clearSession();
+  process.stdout.write(
+    `Removed ${gone.length === 1 ? 'the token' : `${gone.length} tokens`} for ${srvId}; ${kept.length} left.\n` +
+      `A token still exists until revoked at ${consoleOf(store.api)}.\n`
+  );
+  return 0;
+}
+
+async function signedInAdmin(args: Args, srvId?: string): Promise<AdminClient> {
+  // with a service named and no ULABASE_TOKEN, the stored token that may act on it
+  if (srvId !== undefined && !process.env[TOKEN_VAR]?.trim()) return storedAdminFor(args, srvId);
+
   const credential = requireToken();
 
   // A stored token was verified against one admin node and means nothing to
@@ -641,6 +722,38 @@ async function signedInAdmin(args: Args): Promise<AdminClient> {
     throw err;
   }
   return admin;
+}
+
+/**
+ * An admin client on the stored token chosen for a service: one limited to it first, the
+ * narrowest, then one with no limit, then one whose scope is not known. A token with no limit is
+ * checked against the services it lists, since two of them may be of different accounts; one the
+ * admin node refuses is skipped.
+ */
+async function storedAdminFor(args: Args, srvId: string): Promise<AdminClient> {
+  const store = readTokens();
+  if (!store) throw new Error('Not logged in. Run `ulabase login`.');
+  if (store.api !== args.api) {
+    throw new Error(`Your stored tokens are for ${store.api}, not ${args.api}.\nRun \`ulabase login --api ${args.api}\`, or set ${TOKEN_VAR}.`);
+  }
+
+  for (const candidate of tokensFor(store, srvId)) {
+    const admin: AdminClient = createAdminClient({ apiBaseUrl: args.api });
+    admin.useToken(candidate.token);
+    try {
+      if (Array.isArray(candidate.scope)) {
+        await admin.verifyToken();
+      } else {
+        const services = await admin.listServices();
+        if (!services.some(s => s._id === srvId)) continue;
+      }
+      return admin;
+    } catch (err) {
+      if (isApiError(err) && (err.status === 401 || err.status === 403)) continue;
+      throw err;
+    }
+  }
+  throw new Error(`No stored token can use ${srvId}: ulabase login with one that can.`);
 }
 
 /** Run a loaded setup and print it, as `setup` does. Returns the exit code of the run. */
@@ -705,8 +818,7 @@ function cmdSrvNew(args: Args): number {
 
 /** `ulabase srv ls`: the services the stored token may act on. */
 async function cmdSrvLs(args: Args): Promise<number> {
-  const admin = await signedInAdmin(args);
-  const services = await admin.listServices();
+  const services = await servicesOfAllTokens(args);
 
   if (args.json) {
     process.stdout.write(`${JSON.stringify(sortServices(services), null, 2)}\n`);
@@ -720,6 +832,29 @@ async function cmdSrvLs(args: Args): Promise<number> {
 
   process.stdout.write(`${formatServices(services)}\n`);
   return 0;
+}
+
+/**
+ * The services of every stored token, each listed once; with ULABASE_TOKEN set, of that token
+ * only, as before. A token the admin node refuses is skipped.
+ */
+async function servicesOfAllTokens(args: Args): Promise<ListedService[]> {
+  const store = readTokens();
+  if (process.env[TOKEN_VAR]?.trim() || !store || store.tokens.length < 2) {
+    return (await signedInAdmin(args)).listServices();
+  }
+  if (store.api !== args.api) return (await signedInAdmin(args)).listServices();
+  const seen = new Map<string, ListedService>();
+  for (const t of store.tokens) {
+    const admin: AdminClient = createAdminClient({ apiBaseUrl: args.api });
+    admin.useToken(t.token);
+    try {
+      for (const s of await admin.listServices()) if (!seen.has(s._id)) seen.set(s._id, s);
+    } catch (err) {
+      if (!(isApiError(err) && (err.status === 401 || err.status === 403))) throw err;
+    }
+  }
+  return [...seen.values()];
 }
 
 // ── a new app ───────────────────────────────────────────────────────────────
@@ -745,7 +880,9 @@ async function serviceForApp(args: Args, admin: AdminClient): Promise<string | n
     return null;
   }
 
-  const services: ListedService[] = sortServices(await admin.listServices());
+  // the services of every stored token, as srv ls lists them
+  void admin;
+  const services: ListedService[] = sortServices(await servicesOfAllTokens(args));
 
   if (services.length === 0) {
     process.stdout.write('You have no service yet. Create one with `ulabase srv new`.\n');
@@ -876,8 +1013,12 @@ async function cmdAppNew(args: Args): Promise<number> {
         process.stdout.write('This template has no setup file: there is nothing to connect.\n');
       } else {
         process.stdout.write(`\nConnecting ${name} to the service ${srvId}:\n\n`);
-        const code = await runAndReport(await loadSetup(file), admin, args, srvId, DEFAULT_ENV);
-        if (code === 0) connected = srvId;
+        const code = await runAndReport(await loadSetup(file), await signedInAdmin(args, srvId), args, srvId, DEFAULT_ENV);
+        if (code === 0) {
+          connected = srvId;
+          // the app's first environment: development, on this service
+          writeEnvironment(dir, DEFAULT_ENV, srvId);
+        }
         else missing.push(`ulabase setup --srv ${srvId}`);
       }
     }
@@ -898,18 +1039,31 @@ async function cmdAppNew(args: Args): Promise<number> {
 }
 
 async function cmdSetup(args: Args): Promise<number> {
-  if (!args.srv) {
-    process.stderr.write(`--srv is required.\n${USAGE}`);
-    return 1;
-  }
-
   const env = args.env ?? DEFAULT_ENV;
   if (!isEnvName(env)) {
     throw new Error(`--env takes a name such as development or production, not "${env}".`);
   }
 
-  const setup = await loadSetup(resolveFile(args.file));
-  const admin = await signedInAdmin(args);
+  // the service: --srv, or the environment's in the app's ulabase.json, beside the setup file
+  const file = resolveFile(args.file);
+  const appDir = dirname(file);
+  const resolution = resolveService(args.srv, env, args.env !== undefined, readEnvironments(appDir));
+  if (resolution.kind === 'stop') {
+    process.stderr.write(`${resolution.message}\n`);
+    return 1;
+  }
+  if (resolution.kind === 'ask') {
+    const yes = process.stdin.isTTY && /^y(es)?$/i.test((await prompt(resolution.question)).trim());
+    if (!yes) {
+      process.stderr.write(`${resolution.stopMessage}\n`);
+      return 1;
+    }
+  }
+  const srvId = resolution.srvId;
+  const record = resolution.kind === 'ask' || resolution.write;
+
+  const setup = await loadSetup(file);
+  const admin = await signedInAdmin(args, srvId);
 
   if (args.force && args.dryRun) {
     // Not an error worth failing on, but they pull opposite ways: a dry run
@@ -917,7 +1071,17 @@ async function cmdSetup(args: Args): Promise<number> {
     process.stderr.write('--force has no effect with --dry-run; every step is reported missing.\n');
   }
 
-  return runAndReport(setup, admin, args, args.srv, env);
+  const code = await runAndReport(setup, admin, args, srvId, env);
+  // the environment is recorded once its service was set up, never on a dry run
+  if (code === 0 && record && !args.dryRun) {
+    writeEnvironment(appDir, env, srvId);
+    process.stdout.write(
+      resolution.kind === 'run' && resolution.note
+        ? `${resolution.note} (${ENVIRONMENTS_FILE})\n`
+        : `${env} is ${srvId} in ${ENVIRONMENTS_FILE}: next time, ulabase setup${env === DEFAULT_ENV ? '' : ` --env ${env}`}\n`
+    );
+  }
+  return code;
 }
 
 async function main(): Promise<number> {
@@ -949,7 +1113,7 @@ async function main(): Promise<number> {
   switch (args.command) {
     case 'signup': return cmdSignup(args);
     case 'login': return cmdLogin(args);
-    case 'logout': return cmdLogout();
+    case 'logout': return cmdLogout(args);
     case 'setup': return cmdSetup(args);
     case 'srv': return args.action === 'ls' ? cmdSrvLs(args) : cmdSrvNew(args);
     case 'app': return cmdAppNew(args);

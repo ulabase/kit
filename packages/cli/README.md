@@ -269,6 +269,25 @@ ulabase setup --srv c0ffee                     # the development environment
 ulabase setup --srv 2000c9 --env production    # the production one
 ```
 
+The first `--srv` of an environment is recorded in `ulabase.json`, beside the setup file, and
+committed with the app; `ulabase app new` writes `development` there. From then on the service comes
+from the file:
+
+```json
+{ "environments": { "development": "c0ffee", "production": "2000c9" } }
+```
+
+```bash
+ulabase setup                     # development, c0ffee
+ulabase setup --env production    # production, 2000c9
+```
+
+An environment never moves silently. `--srv` with `--env` points it at another service and says so
+("production now points at 3f00ba, was 2000c9"). `--srv` without `--env` is about `development`:
+recorded when it has no service yet; refused when the service is another environment's ("2000c9 is
+production in ulabase.json. Did you mean: ulabase setup --env production"); asked on a terminal, and
+refused without one, when development is another service. A dry run records nothing.
+
 `--env` reaches the steps as `env` in their context, `development` when the option is absent. The
 steps that configure the service ignore it. The one that writes the service's address into the app
 uses it to choose the file. In the starters built with Vite that is `.env.<env>`:
@@ -297,10 +316,19 @@ services.
 ulabase login --new-token         # opens the page that creates a token, then prompts for it
 ulabase login                     # prompts for a token you already have
 ulabase setup --srv c0ffee
-ulabase logout                    # forgets it here; revoke it in the console
+ulabase login --list              # the stored tokens, masked, and their services
+ulabase logout --srv 2000c9       # forgets the tokens for that service
+ulabase logout                    # forgets them all here; revoke them in the console
 ```
 
-The token is stored 0600 under `~/.config/ulabase`.
+The tokens are stored 0600 in `~/.config/ulabase/session.json`, or under `$XDG_CONFIG_HOME` when set.
+
+**More tokens.** Each `ulabase login` adds a token, with its scope as the admin node gives it
+(`GET /srvs-mgmt/_token`): all your services, or some. For a service the command uses a token limited
+to it first, the narrowest, then one with no limit; a token limited to other services is never sent.
+So a token for your daily work and one limited to production live side by side, and `ulabase setup
+--env production` takes the right one. `srv ls` lists the services of every stored token.
+`ULABASE_TOKEN`, when set, is the only token used.
 
 A token limited to some services reaches those and no others, and cannot create a service. Give a
 pipeline a token limited to the service it deploys to.
@@ -363,17 +391,18 @@ misconfigured Stripe key fails the pipeline before it can report success.
 
 ```
 ulabase signup   [--no-open]
-ulabase login    [--new-token] [--no-open]
-ulabase logout
+ulabase login    [--new-token] [--no-open] | --list
+ulabase logout   [--srv <id>]
 ulabase srv new  [--plan free|launch|pro] [--no-open]
 ulabase srv ls   [--json]
 ulabase app new  --name <name> --from <template> [--srv <id>] [--no-install] [--no-setup]
-ulabase setup    --srv <id> [--env <name>] [options]
+ulabase setup    [--srv <id>] [--env <name>] [options]
 
 --file <path>   A module exporting a setup (default export, or `setup`).
                 A function export is called with no arguments.
                 Defaults to ./ulabase.setup.ts in the working directory.
---srv <id>      The service to set up, or to connect a new app to.
+--srv <id>      The service to set up, or to connect a new app to; recorded for
+                the environment in ulabase.json, so later runs need it no more.
 --env <name>    The environment the setup is for (default: development).
 --dry-run       Run every check, apply nothing, write nothing.
 --force <name>  Apply the steps whose name contains <name> without their check.

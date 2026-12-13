@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 
 /**
  * The stored session: a personal access token and the admin node it was
- * verified against.
+ * verified against. The first of the stored tokens, for the callers that know one only.
  *
  * The admin node is stored with the token because they belong together. A token
  * issued by `api.ulabase.com` means nothing to any other node, so a
@@ -14,6 +14,28 @@ import { dirname, join } from 'node:path';
 export interface Session {
   token: string;
   api: string;
+}
+
+/**
+ * What a token may act on, as the admin node says it (`GET /srvs-mgmt/_token`): every service of
+ * its account, or the services it is limited to. Absent when it could not be asked (a token
+ * stored by an earlier version, or an admin node without the endpoint): such a token is tried.
+ */
+export type TokenScope = 'all' | string[];
+
+/** A stored token, with its scope. */
+export interface StoredToken {
+  token: string;
+  scope?: TokenScope;
+}
+
+/**
+ * The stored tokens: more than one, since a token may be limited to some services and whoever
+ * works on more services then has more tokens (ulabase#24). All for one admin node.
+ */
+export interface TokenStore {
+  api: string;
+  tokens: StoredToken[];
 }
 
 /** Where a token came from. The two are never mixed — see {@link resolveToken}. */
@@ -40,23 +62,41 @@ export function sessionPath(env: NodeJS.ProcessEnv = process.env): string {
 }
 
 /**
- * The stored session, or `null` when there is none.
+ * The stored tokens, or `null` when there are none.
  *
  * A file that cannot be parsed reads as absent rather than as an error: the
  * cure for a corrupt session is `ulabase login`, and refusing to run until the
- * user finds and deletes a file they have never heard of helps nobody.
+ * user finds and deletes a file they have never heard of helps nobody. A file of
+ * an earlier version, one `token`, reads as a store of that token with no scope.
  */
-export function readSession(env: NodeJS.ProcessEnv = process.env): Session | null {
+export function readTokens(env: NodeJS.ProcessEnv = process.env): TokenStore | null {
   const path = sessionPath(env);
   if (!existsSync(path)) return null;
 
   try {
-    const parsed = JSON.parse(readFileSync(path, 'utf8')) as Partial<Session>;
-    if (typeof parsed.token !== 'string' || typeof parsed.api !== 'string') return null;
-    return { token: parsed.token, api: parsed.api };
+    const parsed = JSON.parse(readFileSync(path, 'utf8')) as { api?: unknown; token?: unknown; tokens?: unknown };
+    if (typeof parsed.api !== 'string') return null;
+    if (Array.isArray(parsed.tokens)) {
+      const tokens = parsed.tokens
+        .filter((t): t is StoredToken => typeof t?.token === 'string')
+        .map(t => (isScope(t.scope) ? { token: t.token, scope: t.scope } : { token: t.token }));
+      return tokens.length ? { api: parsed.api, tokens } : null;
+    }
+    if (typeof parsed.token === 'string') return { api: parsed.api, tokens: [{ token: parsed.token }] };
+    return null;
   } catch {
     return null;
   }
+}
+
+function isScope(v: unknown): v is TokenScope {
+  return v === 'all' || (Array.isArray(v) && v.every(x => typeof x === 'string'));
+}
+
+/** The stored session, or `null` when there is none: the first of the stored tokens. */
+export function readSession(env: NodeJS.ProcessEnv = process.env): Session | null {
+  const store = readTokens(env);
+  return store ? { token: store.tokens[0]!.token, api: store.api } : null;
 }
 
 /**
@@ -70,11 +110,44 @@ export function readSession(env: NodeJS.ProcessEnv = process.env): Session | nul
  * @returns the path written, for the message that says where it went
  */
 export function writeSession(session: Session, env: NodeJS.ProcessEnv = process.env): string {
+  return writeTokens({ api: session.api, tokens: [{ token: session.token }] }, env);
+}
+
+/** Store the tokens, readable only by their owner, as {@link writeSession} does. */
+export function writeTokens(store: TokenStore, env: NodeJS.ProcessEnv = process.env): string {
   const path = sessionPath(env);
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-  writeFileSync(path, `${JSON.stringify(session, null, 2)}\n`, { mode: 0o600 });
+  writeFileSync(path, `${JSON.stringify(store, null, 2)}\n`, { mode: 0o600 });
   chmodSync(path, 0o600);
   return path;
+}
+
+/**
+ * A token added to the store, or its scope updated when it is there already. A store for
+ * another admin node is replaced: its tokens mean nothing to this one.
+ */
+export function withToken(store: TokenStore | null, api: string, token: StoredToken): TokenStore {
+  const kept = store && store.api === api ? store.tokens.filter(t => t.token !== token.token) : [];
+  return { api, tokens: [...kept, token] };
+}
+
+/**
+ * The tokens to try for a service, best first: those limited to it, the narrowest scope first;
+ * then those with no limit; then those whose scope is unknown. A token limited to other
+ * services is never offered.
+ */
+export function tokensFor(store: TokenStore, srvId: string): StoredToken[] {
+  const limited = store.tokens
+    .filter(t => Array.isArray(t.scope) && t.scope.includes(srvId))
+    .sort((a, b) => (a.scope as string[]).length - (b.scope as string[]).length);
+  const all = store.tokens.filter(t => t.scope === 'all');
+  const unknown = store.tokens.filter(t => t.scope === undefined);
+  return [...limited, ...all, ...unknown];
+}
+
+/** A token as it may be shown: its first characters and its length, never the rest. */
+export function maskToken(token: string): string {
+  return `${token.slice(0, 6)}… (${token.length} characters)`;
 }
 
 /** Remove the stored session. Returns whether there was one to remove. */

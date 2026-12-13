@@ -34,8 +34,15 @@ export {
   writeSession,
   clearSession,
   resolveToken,
+  readTokens,
+  writeTokens,
+  withToken,
+  tokensFor,
+  maskToken,
 } from './session.js';
-export type { Session, TokenSource, ResolvedToken } from './session.js';
+export type { Session, TokenSource, ResolvedToken, TokenScope, StoredToken, TokenStore } from './session.js';
+export { ENVIRONMENTS_FILE, readEnvironments, writeEnvironment, resolveService } from './environments.js';
+export type { Environments, Resolution } from './environments.js';
 
 export { step, defineSetup, runSetup, DEFAULT_ENV, isEnvName } from './setup.js';
 export type {
