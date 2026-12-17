@@ -4,6 +4,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { test } from 'vitest';
 import type { AuthConfig } from '@ulabase/kit';
 import {
+  asRead,
   createDocument,
   deleteDocument,
   documentPath,
@@ -13,6 +14,7 @@ import {
   replaceDocument,
 } from '../../../data/documents.js';
 import { CliError } from '../../../data/app.js';
+import type { Document } from '../../../data/collections.js';
 import { defaultEditor, editDocument, textToReplace, writeNewDocument, writePatch } from '../../../data/editor.js';
 
 const ETAG = { $oid: '6941a7c25f1e4b0c9d3a7e99' };
@@ -220,4 +222,21 @@ test('each other special collection takes only what it can', async () => {
   // a file has its _etag among its metadata
   await deleteDocument(config, 'images.files', { _id: 'logo', metadata: { _etag: ETAG } });
   assert.deepEqual(writes.map(w => w.request), ['PUT /schemas/book', 'DELETE /apiKeys/k?checkEtag', 'DELETE /images.files/logo?checkEtag']);
+});
+
+test('a document from a file is written on the version the file was read from', async () => {
+  const now = parseDocument(STORED) as Document;
+  const old = { $oid: '6941a7c25f1e4b0c9d3a7e00' };
+
+  // somebody wrote after the file was made: the service refuses it
+  const { config, writes } = serviceWith(412);
+  const typed = { _id: 'mat', price: 2, _etag: old };
+  await assert.rejects(replaceDocument(config, 'books', asRead(now, typed), typed), /changed this document in the meantime/);
+  assert.equal(writes[0]!.ifMatch, old.$oid);
+  // it goes in the header: the service ignores one in the body
+  assert.doesNotMatch(writes[0]!.body, /_etag/);
+
+  // a file that says no version, or not a real one: the version of now
+  assert.equal(asRead(now, { price: 2 }), now);
+  assert.equal(asRead(now, { price: 2, _etag: 'x' }), now);
 });

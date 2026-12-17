@@ -21,10 +21,22 @@ Enterprise service has more than one database, and this command does not open it
 |---|---|
 | `ulabase data ls` | Lists the collections |
 | `ulabase data ls orders` | Shows its documents, the newest first. `--page 2` shows more; `--filter`, `--sort` and `--keys` take JSON |
+| `ulabase data get orders 42` | Prints a document, whole, as JSON: `… > order.json` |
 | `ulabase data new orders` | Writes a document in your editor, or reads it from a pipe: `… < order.json` |
 | `ulabase data edit orders 42` | Replaces a document, whole |
 | `ulabase data patch orders 42` | Sends an update of a document: only what changes |
 | `ulabase data rm orders 42` | Deletes one, after asking; `--yes` does not ask |
+
+To change a document from a script, read it, change the file and send it back:
+
+```
+ulabase data get orders 42 > order.json
+ulabase data edit orders 42 < order.json
+```
+
+The `_etag` in the file says which version you read. If somebody changed the document after that, `edit`
+writes nothing and says so: read it again. Without an `_etag` in the file, `edit` replaces the document as
+it is now.
 
 `--json` prints the result as JSON. The commands that write open the editor in `$VISUAL` or `$EDITOR`, else
 Neovim, Vim or `vi`.

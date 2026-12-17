@@ -116,8 +116,8 @@ Commands
   env ls          List the environments of the app in this folder: the service
                   of each, and the stored token that would be used for it.
   data            Browse and edit the data of a service, in the terminal. For
-                  a script: data ls, new, edit, patch, rm. Its options are in
-                  \`ulabase data --help\`.
+                  a script: data ls, get, new, edit, patch, rm. Its options are
+                  in \`ulabase data --help\`.
   setup           Bring a service to the state your setup file describes.
                   Every step is a check and an apply, so running it against a
                   service already set up writes nothing.

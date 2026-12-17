@@ -12,6 +12,7 @@ import { COMMAND, CliError } from './app.js';
 import { explain, isApiError } from './api.js';
 import { listCollections, listDocuments, parseQuery } from './collections.js';
 import {
+  asRead,
   createDocument,
   deleteDocument,
   findDocument,
@@ -101,6 +102,14 @@ async function list(args: string[], flags: Flags): Promise<void> {
   if (docs.length === PER_PAGE) info(`More: --page ${page + 1}`);
 }
 
+/** Prints a document, whole. It is JSON with or without `--json`: `edit` reads the same text from a pipe. */
+async function get(args: string[], flags: Flags): Promise<void> {
+  const [collection, id, ...more] = args;
+  if (!collection || !id || more.length > 0) throw usage('get');
+  const { config } = await open(flags);
+  printJson(await findDocument(config, collection, id));
+}
+
 async function create(args: string[], flags: Flags): Promise<void> {
   const [collection, ...more] = args;
   if (!collection || more.length > 0) throw usage('new');
@@ -120,9 +129,12 @@ async function edit(args: string[], flags: Flags): Promise<void> {
   refuse(collection, 'update');
   const { config } = await open(flags);
   const doc = await findDocument(config, collection, id);
-  const changed = process.stdin.isTTY
-    ? await editDocument(config, collection, doc._id)
-    : await replaceDocument(config, collection, doc, parseDocument(await text(process.stdin)));
+  let changed: boolean;
+  if (process.stdin.isTTY) changed = await editDocument(config, collection, doc._id);
+  else {
+    const typed = parseDocument(await text(process.stdin));
+    changed = await replaceDocument(config, collection, asRead(doc, typed), typed);
+  }
   if (flags.json) printJson({ id, changed });
   else info(changed ? `Document ${id} changed.` : 'Nothing was changed.');
 }
@@ -160,6 +172,7 @@ async function remove(args: string[], flags: Flags): Promise<void> {
 
 const actions: Record<string, Action> = {
   ls: { args: '[collection]', summary: 'List the collections, or the documents of one, the newest first', run: list },
+  get: { args: '<collection> <id>', summary: 'Print a document, whole, as JSON', run: get },
   new: { args: '<collection>', summary: 'Write a document in your editor, or read it from a pipe', run: create },
   edit: { args: '<collection> <id>', summary: 'Replace a document, whole', run: edit },
   patch: { args: '<collection> <id>', summary: 'Write an update of a document: only what changes', run: patch },

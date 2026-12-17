@@ -69,6 +69,15 @@ function unchanged(path: string, etag: unknown): { path: string; headers: Record
   return { path: `${path}${path.includes('?') ? '&' : '?'}checkEtag`, headers: { 'If-Match': String(etag.$oid) } };
 }
 
+/**
+ * The document to compare a write with, when the new one comes from a file: the `_etag` in the file
+ * tells which version its author read, maybe long before. Without one it is the version of now.
+ */
+export function asRead(now: Document, typed: Record<string, unknown>): Document {
+  const etag = typed['_etag'];
+  return typeof etag === 'object' && etag !== null && '$oid' in etag ? { ...now, _etag: etag } : now;
+}
+
 /** Refuses what is not done in a collection, with the reason. */
 function refuse(why: string | undefined): void {
   if (why !== undefined) throw new CliError(why);

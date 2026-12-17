@@ -263,8 +263,8 @@ on and no `--srv`.
 ## The data of a service
 
 `ulabase data` opens the collections and documents of your services in the terminal, to browse and edit
-them. `ulabase data ls`, `new`, `edit`, `patch` and `rm` do one thing each, for a script. With them you are
-an administrator of the service. The keys, the editor and the rules are in
+them. `ulabase data ls`, `get`, `new`, `edit`, `patch` and `rm` do one thing each, for a script. With them
+you are an administrator of the service. The keys, the editor and the rules are in
 [docs/DATA.md](../../docs/DATA.md).
 
 ## Environments
