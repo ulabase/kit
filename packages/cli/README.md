@@ -10,6 +10,7 @@ ulabase login --new-token                       # a token, created in the browse
 ulabase app new --name my-app --from starter-react   # an app from a template, connected to your service
 ulabase srv ls                                  # your services
 ulabase setup --srv c0ffee                      # a service, set up from a file
+ulabase data                                    # its collections and documents, in the terminal
 ```
 
 The first part of this page is the setup file, which is what the package is a library for. The
@@ -259,6 +260,13 @@ commands that are missing, when you are not logged in, when you have no service,
 that you will connect it later, with `--no-setup`, with `--no-install`, or with no terminal to ask
 on and no `--srv`.
 
+## The data of a service
+
+`ulabase data` opens the collections and documents of your services in the terminal, to browse and edit
+them. `ulabase data ls`, `new`, `edit`, `patch` and `rm` do one thing each, for a script. With them you are
+an administrator of the service. The keys, the editor and the rules are in
+[docs/DATA.md](../../docs/DATA.md).
+
 ## Environments
 
 An app has more than one environment, and each is a service: a Free one to build on, a paid one
@@ -400,6 +408,7 @@ ulabase srv new  [--plan free|launch|pro] [--no-open]
 ulabase srv ls   [--json]
 ulabase app new  --name <name> --from <template> [--srv <id>] [--no-install] [--no-setup]
 ulabase env ls   [--json]
+ulabase data [ls|new|edit|patch|rm]   [--srv <id>] [--env <name>] [--json]
 ulabase setup    [--srv <id>] [--env <name>] [options]
 
 --file <path>   A module exporting a setup (default export, or `setup`).

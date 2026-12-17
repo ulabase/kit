@@ -115,6 +115,9 @@ Commands
                   its packages and connect it to one of your services.
   env ls          List the environments of the app in this folder: the service
                   of each, and the stored token that would be used for it.
+  data            Browse and edit the data of a service, in the terminal. For
+                  a script: data ls, new, edit, patch, rm. Its options are in
+                  \`ulabase data --help\`.
   setup           Bring a service to the state your setup file describes.
                   Every step is a check and an apply, so running it against a
                   service already set up writes nothing.
@@ -179,7 +182,7 @@ Exit codes
  * The thing first, then the action, as `docker` and `gh` do: `srv new`, `srv ls`, `app new`. A
  * thing gathers its actions. The commands with no thing stay at the first level.
  */
-const COMMANDS = ['signup', 'login', 'logout', 'setup', 'srv', 'app', 'env'] as const;
+const COMMANDS = ['signup', 'login', 'logout', 'setup', 'srv', 'app', 'env', 'data'] as const;
 type Command = (typeof COMMANDS)[number];
 
 /** The actions of the commands that name a thing. */
@@ -1122,6 +1125,12 @@ async function cmdSetup(args: Args): Promise<number> {
 }
 
 async function main(): Promise<number> {
+  // `data` has options of its own, such as --filter, and reads its line by itself
+  if (process.argv[2] === 'data') {
+    const { cmdData } = await import('./data/commands.js');
+    return cmdData(process.argv.slice(3), process.env[API_VAR]?.trim() || readSession()?.api || DEFAULT_API);
+  }
+
   const args = parseArgs(process.argv.slice(2));
 
   // With no --api and no ULABASE_API, the admin node is the one of the stored session: who logged
@@ -1155,6 +1164,8 @@ async function main(): Promise<number> {
     case 'srv': return args.action === 'ls' ? cmdSrvLs(args) : cmdSrvNew(args);
     case 'app': return cmdAppNew(args);
     case 'env': return cmdEnvLs(args);
+    // answered at the start
+    case 'data': return 0;
   }
 }
 

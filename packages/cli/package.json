@@ -34,10 +34,13 @@
     "test:unit": "vitest run --config vitest.unit.config.ts"
   },
   "dependencies": {
-    "@ulabase/kit": "0.0.0"
+    "@ulabase/kit": "0.0.0",
+    "ink": "^8.0.0",
+    "react": "^19.3.0"
   },
   "devDependencies": {
     "@types/node": "^22",
+    "@types/react": "^19.3.0",
     "typescript": "^5",
     "vitest": "^4"
   }
