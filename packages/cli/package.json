@@ -29,18 +29,19 @@
   },
   "license": "MIT",
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node bundle.mjs",
     "test": "vitest run --config vitest.unit.config.ts",
     "test:unit": "vitest run --config vitest.unit.config.ts"
   },
   "dependencies": {
-    "@ulabase/kit": "0.0.0",
-    "ink": "^8.0.0",
-    "react": "^19.3.0"
+    "@ulabase/kit": "0.0.0"
   },
   "devDependencies": {
     "@types/node": "^22",
     "@types/react": "^19.3.0",
+    "esbuild": "^0.28.1",
+    "ink": "^8.0.0",
+    "react": "^19.3.0",
     "typescript": "^5",
     "vitest": "^4"
   }

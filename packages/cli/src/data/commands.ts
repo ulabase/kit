@@ -226,6 +226,8 @@ function parse(argv: string[]) {
 
 async function run(argv: string[], api: string): Promise<void> {
   const { values, positionals } = parse(argv);
+  // exact numbers, such as 1.0 and long integers, need it
+  if (!('rawJSON' in JSON)) throw new CliError(`${COMMAND} needs Node.js 22 or later: this is ${process.version}.`);
   const [name, ...args] = positionals;
   // the screens need a terminal: a script that names no action gets the help
   const interactive = process.stdin.isTTY && process.stdout.isTTY;
